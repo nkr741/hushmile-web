@@ -935,6 +935,35 @@ export function dayAndClock(at, now = Date.now()) {
   return t.dayOn({ weekday, day: String(a.getDate()), month, time });
 }
 
+/** A multi-day booking (app 1.1.2+132): one link for every day. The driver's
+ * point says which day it is, how many days the booking has and until when
+ * the same link works. "" for a single-day journey. */
+export function multiDayLine(spot, now = Date.now()) {
+  if (!spot || typeof spot.days !== "number" || spot.days < 2 || typeof spot.day !== "number") return "";
+  const total = Math.min(15, Math.round(spot.days));
+  const n = Math.max(1, Math.min(total, Math.round(spot.day)));
+  const parts = [t.webDayOf({ n: String(n), total: String(total) })];
+  if (typeof spot.until === "number" && spot.until > now) parts.push(t.webSameLinkUntil({ at: dayAndClock(spot.until, now) }));
+  return parts.join(" · ");
+}
+
+/** The company trip's itinerary (API 1.5.22): the driver's point carries the
+ * ordered stops as {p: place, d: day, t: planned, r: reached}. Places and
+ * times only, never coordinates; at most 20 stops. [] when there are none. */
+export function itineraryRows(spot, now = Date.now()) {
+  if (!spot || !Array.isArray(spot.itin)) return [];
+  const out = [];
+  for (const s of spot.itin.slice(0, 20)) {
+    if (!s || typeof s.p !== "string" || !s.p.trim()) continue;
+    const place = s.p.trim().slice(0, 60);
+    const reached = typeof s.r === "number" && s.r > 0;
+    const when = reached ? t.webItinReached({ at: dayAndClock(s.r, now) }) : typeof s.t === "number" && s.t > 0 ? t.webItinPlanned({ at: dayAndClock(s.t, now) }) : "";
+    const day = typeof s.d === "number" && s.d > 0 ? Math.round(s.d) : 0;
+    out.push({ place, when, reached, day });
+  }
+  return out;
+}
+
 /** Same rule as deadAlertApplies in lib/assurance.dart. */
 export function deadAlertApplies(dead, spot) {
   if (!dead || typeof dead.lastAt !== "number") return false;
@@ -967,7 +996,7 @@ export function delayReason({ stillMin, stopsMin, paceKmh, plannedKmh, driverSai
   if (why === "rain") return t.rsRain();
   // Waiting at a toll plaza is part of the road, not a stop.
   if (stillMin >= 10 && stopKind !== "toll") return stopPlace ? t.rsStoppedNear({ n: stillMin, place: stopPlace }) : t.rsStopped({ n: stillMin });
-  if (paceKmh != null && plannedKmh > 0 && paceKmh < plannedKmh * 0.8) return t.rsSlow({ pace: paceKmh, plan: Math.round(plannedKmh) });
+  if (paceKmh != null && plannedKmh > 0 && paceKmh < plannedKmh * 0.8) return t.rsSlow();
   if (offKm > 2 || why === "offroute") return t.rsOffRoute();
   if (stopsMin >= 10) return t.rsStops({ n: stopsMin });
   return null;
@@ -1109,25 +1138,13 @@ export function endSentence(spot, trip, name, to) {
   return { arrived: false, sentence: t.endedAtTime({ name, time: clock(at) }) };
 }
 
-/** Speed at the last update and the average while moving (lib/speed.dart);
- * null for points from older phones. Shown with its age, never as live. */
-export function speedLine(spot, now = Date.now()) {
-  if (!spot || typeof spot.kmh !== "number" || !(spot.kmh >= 0) || spot.kmh > 400) return null;
-  const at = typeof spot.kmhAt === "number" ? spot.kmhAt : typeof spot.updatedAt === "number" ? spot.updatedAt : null;
-  const value = spot.kmh === 0 ? t.speedStopped() : t.speedNow({ kmh: Math.round(spot.kmh) });
-  const ago = at == null ? null : now - at < 60000 ? t.speedJustNow() : t.minAgo({ n: Math.floor((now - at) / 60000) });
-  const line = ago ? t.speedAt({ speed: value, ago }) : value;
-  const avg = typeof spot.avgKmh === "number" && spot.avgKmh > 0 ? t.speedAvg({ kmh: Math.round(spot.avgKmh) }) : null;
-  return avg ? `${line} · ${avg}` : line;
-}
-
 export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = false, weak = null }) {
   const name = trip ? trip.name : t.webDriver();
   const to = trip ? trip.to : t.webDestination();
   if (!spot || typeof spot.km !== "number") {
     if (closedTrip || (spot && spot.revoked)) {
       const end = spot ? endSentence(spot, trip, name, to) : { arrived: false, sentence: t.webEnded() };
-      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false, speed: null };
+      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false };
     }
     // UX-03: a grey waiting card until the first update arrives.
     return { title: "Waiting for a location", tone: "quiet", sentence: t.stWaiting(), body: t.waitingFirstBody(), waiting: true, lastUpdate: null, kmLeft: trip ? trip.totalKm : null, battery: null, charging: false };
@@ -1141,11 +1158,10 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   // Under 10% and not charging: one calm warning on any live status.
   const low = battery != null && !charging && battery < 10 ? ` ${t.jsBatteryLow({ n: battery })}` : "";
   const closed = spot.revoked || spot.interrupt === "closed";
-  const speedText = closed ? null : speedLine(spot, now);
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, speed: speedText, roads, sos, help });
+  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     return end.arrived ? out("Arrived safely", "calm", end.sentence) : out("Tracking stopped", "quiet", end.sentence);
@@ -1294,7 +1310,7 @@ export async function load(code, fetcher = globalThis.fetch, now = Date.now(), l
     // dead: it may not have started. Leave the page open. Do not send
     // "seen" when the link already has the key.
     // UX-31: a heading, then the advice in normal text.
-    return { title: "Waiting", tone: "quiet", sentence: t.stWaiting(), body: t.webWaitingBody(), lastUpdate: null, kmLeft: null, battery: null, charging: false, speed: null, roads: [], waiting: true, map: null, linkKey: key || null };
+    return { title: "Waiting", tone: "quiet", sentence: t.stWaiting(), body: t.webWaitingBody(), lastUpdate: null, kmLeft: null, battery: null, charging: false, roads: [], waiting: true, map: null, linkKey: key || null };
   }
   let state = viewState({ trip, spot, dead, now, closedTrip });
   // Only a quiet phone needs the weak-signal hint, so only then ask for it.

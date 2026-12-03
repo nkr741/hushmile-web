@@ -42,13 +42,14 @@ test("the travel desk is not offered for school buses", () => {
 
 test("company-trip live facts and fuel fills are disclosed in every language", () => {
   assert.match(page, /<span id="desk-live">/);
-  assert.match(page, /speed, average moving speed and distance driven/);
+  assert.match(page, /direction and distance driven \(Hushmile never shows a speed/);
+  assert.doesNotMatch(page, /speed, average moving speed|how fast it is going/);
   assert.match(page, /not an emergency service/);
   assert.doesNotMatch(page, /It does not store the Journey Code or any location/);
   assert.match(page, /note a fuel fill on the trip/);
   assert.match(page, /no bill photo is taken or stored/);
   assert.match(page, /Fuel fills on a company trip/);
-  // Each language says the company desk sees the vehicle's place and speed
+  // Each language says the company desk sees the vehicle's place (never a speed)
   // during a company trip. No app version is named: the Play version (1.8.x)
   // and the new build numbers (1.x) would read as contradictory.
   const desk = { ta: /டெஸ்க்/, kn: /ಡೆಸ್ಕ್/, te: /డెస్క్/, hi: /डेस्क/ };
@@ -120,5 +121,39 @@ test("the safety features and desk additions are disclosed, in every language", 
     // No Latin words in the Indic text except the brand and SOS/SMS.
     const safety = block.split('<p class="safety">')[1].split("</p>")[0];
     assert.deepEqual([...new Set(safety.match(/[A-Za-z]+/g))].filter((w) => !["Hushmile", "SOS", "SMS"].includes(w)), [], lang);
+  }
+});
+
+test("fleet care is disclosed: service bills, fuel checks, stoppage report, SOS escalation and backup contact", () => {
+  assert.match(page, /<li id="fleet-care">/);
+  assert.match(page, /bill photo/);
+  assert.match(page, /does not declare or use a camera permission/);
+  assert.match(page, /Check this fill/);
+  assert.match(page, /stoppage report/i);
+  assert.match(page, /never the public trip page/);
+  assert.match(page, /backup contact/);
+  assert.match(page, /call 112/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, /SOS/, lang);
+  }
+});
+
+test("no language on the privacy page says the desk sees speed", () => {
+  for (const word of ["स्पीड", "కి.మీ./గం", "ஸ்பீடு", "ಸ್ಪೀಡ್‌ನಲ್ಲಿ", "ఎంత స్పీడ్‌లో", "कितनी स्पीड"]) {
+    assert.doesNotMatch(page, new RegExp(word), word);
+  }
+});
+
+test("trip expenses and money are disclosed: receipt photos, owner and admin only, never to the family, no guessed fares", () => {
+  assert.match(page, /<li id="trip-money">/);
+  assert.match(page, /receipt photo/);
+  assert.match(page, /never shown to the traveller or the family/);
+  assert.match(page, /never guesses a fare/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, /data-trip-money/, lang);
+    const p = block.split("<p data-trip-money>")[1].split("</p>")[0];
+    assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
   }
 });

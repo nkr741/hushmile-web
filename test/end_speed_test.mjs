@@ -1,7 +1,9 @@
 // node --test test/
 import assert from "node:assert/strict";
 import test from "node:test";
-import { delayReason, endSentence, roadLines, setLanguage, speedLine, viewState } from "../hushmile-viewer.js";
+import * as viewer from "../hushmile-viewer.js";
+import { readFileSync } from "node:fs";
+import { delayReason, endSentence, roadLines, setLanguage, viewState } from "../hushmile-viewer.js";
 
 const points = [[17.41, 78.37], [17.415, 78.41]];
 const trip = { name: "Naveen", from: "Lanco Hills Rd", to: "Lakshmi Nagar Colony", start: 0, totalKm: 10.5, speedKmh: 30, points };
@@ -24,20 +26,26 @@ test("ended elsewhere and expired read differently", () => {
   assert.match(endSentence({ end: "expired", endAt: 5 }, trip, "Naveen", trip.to).sentence, /expired/);
   const state = viewState({ trip, spot: { km: 3, revoked: true, end: "ended", endAt: 5, endPlace: "X", updatedAt: 5 }, now: 10 });
   assert.equal(state.title, "Tracking stopped");
-  assert.equal(state.speed, null);
+  assert.equal("speed" in state, false);
 });
 
-test("speed carries its age and the moving average; older phones show none", () => {
-  setLanguage("en");
+test("never a speed: not from a new phone, not from an older phone's kmh (app 1.1.2)", () => {
   const now = 1_000_000_000;
-  assert.equal(speedLine({ kmh: 62, avgKmh: 48, kmhAt: now - 120000 }, now), "62 km/h, 2 min ago · Average 48 km/h while moving");
-  assert.equal(speedLine({ kmh: 0, kmhAt: now - 5000 }, now), "Stopped, just now");
-  assert.equal(speedLine({ km: 3 }, now), null);
-  const state = viewState({ trip, spot: { km: 3, updatedAt: now - 60000, kmh: 40, kmhAt: now - 60000 }, now });
-  assert.match(state.speed, /^40 km\/h, 1 min ago/);
-  setLanguage("te");
-  assert.match(speedLine({ kmh: 62, kmhAt: now - 120000 }, now), /వేగం/);
+  assert.equal(viewer.speedLine, undefined);
+  for (const lang of ["en", "te", "hi", "ta", "kn"]) {
+    setLanguage(lang);
+    const state = viewState({ trip, spot: { km: 3, updatedAt: now - 60000, kmh: 40, avgKmh: 38, kmhAt: now - 60000, moving: true, movingAt: now - 60000 }, now });
+    assert.equal("speed" in state, false);
+    const text = JSON.stringify(state);
+    assert.doesNotMatch(text, /km\/h|किमी\/घंटा|கி\.மீ\/மணி|ಕಿ\.ಮೀ\/ಗಂ|గంటకు|\b40\b/);
+  }
   setLanguage("en");
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(page, /id="speed"/);
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(app, /state\.speed|km\/h/);
+  const strings = readFileSync(new URL("../i18n.js", import.meta.url), "utf8");
+  assert.doesNotMatch(strings, /speedNow|speedAvg|speedAt|km\/h|किमी\/घंटा|கி\.மீ\/மணி|ಕಿ\.ಮೀ\/ಗಂ/);
 });
 
 test("road facts and Google traffic as the late reason (app 1.4.0); older phones show none", () => {

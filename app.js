@@ -80,7 +80,6 @@ function show(state) {
   $("status").querySelector(".facts").hidden = waiting;
   $("last").textContent = t.lastUpdate({ at: state.lastUpdate ? `${clock(state.lastUpdate)} · ${t.minAgo({ n: Math.floor((Date.now() - state.lastUpdate) / 60000) })}` : t.notYetReceived() });
   $("left").textContent = state.kmLeft != null ? t.kmLeft({ km: state.kmLeft < 10 ? state.kmLeft.toFixed(1) : String(Math.round(state.kmLeft)) }) : "";
-  $("speed").textContent = state.speed || "";
   const roads = $("roads");
   roads.replaceChildren(...(state.roads || []).map((line) => Object.assign(document.createElement("div"), { textContent: line })));
   roads.hidden = !(state.roads || []).length;
@@ -88,8 +87,28 @@ function show(state) {
   $("not-from-phone").hidden = !state.notFromPhone;
   paintSos(state.sos || null);
   paintHelp(state.help || null);
+  $("days").textContent = state.days || "";
+  $("days").hidden = !state.days;
+  paintItinerary(state.itinerary || []);
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
+}
+
+/** The company trip's stops in order; a tick once the driver reached one. */
+function paintItinerary(rows) {
+  const box = $("itin");
+  if (!box) return;
+  box.hidden = !rows.length;
+  if (!rows.length) return box.replaceChildren();
+  const list = document.createElement("ol");
+  for (const r of rows) {
+    const li = document.createElement("li");
+    li.className = r.reached ? "done" : "";
+    li.append(Object.assign(document.createElement("span"), { className: "place", textContent: (r.day ? `${t.webItinDay({ n: String(r.day) })} · ` : "") + r.place }));
+    if (r.when) li.append(Object.assign(document.createElement("span"), { className: "when", textContent: r.when }));
+    list.append(li);
+  }
+  box.replaceChildren(Object.assign(document.createElement("div"), { className: "itin-title", textContent: t.webItinTitle() }), list);
 }
 
 const link = ({ label, href }) => Object.assign(document.createElement("a"), { textContent: label, href, rel: "noopener" });
