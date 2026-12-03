@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Hushmile booking key: send bookings from your own system</title>
+  <style>
+    :root { --bg:#fff; --fg:#16181d; --muted:#4f5663; --code:#f1f4f9; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#061018; --fg:#f7f9fc; --muted:#b7c3d4; --code:#0f1c28; } }
+    body { margin:0; background:var(--bg); color:var(--fg); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    p, li { color: var(--muted); }
+    pre { background: var(--code); padding: 12px; border-radius: 10px; overflow-x: auto; font-size: 14px; }
+    code { font-size: 15px; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    td, th { border-bottom: 1px solid #8884; padding: 6px 4px; text-align: left; vertical-align: top; }
+  </style>
+</head>
+<body>
+<main>
+  <h1 id="title">Send bookings from your own system</h1>
+  <p id="lead">A booking key lets your booking software add trips to your Hushmile office desk and read their status. Only the company owner can make or stop a key, in the desk menu: Booking key.</p>
+  <ul>
+    <li id="p1">Keep the key secret, like a password. Anyone with it can add bookings for your company.</li>
+    <li id="p2">A key can add and list bookings only. It cannot see passengers, money, drivers' phones or locations, and it cannot change settings or staff.</li>
+    <li id="p3">Stop a key at once from the desk menu if it leaks. Make a new one for each system.</li>
+  </ul>
+
+  <h2>Reference</h2>
+  <p>Base address <code>https://api.hushmile.com/v1</code>. Send the key in the header <code>X-Hushmile-Desk-Key</code>. Bodies are JSON; times are milliseconds since 1970 (UTC). Unknown fields are refused with <code>400 bad_json</code>.</p>
+  <table>
+    <tr><th>Call</th><th>What it does</th></tr>
+    <tr><td><code>POST /desk/bookings</code></td><td>Add one booking: <code>vehicle</code>, <code>from</code>, <code>to</code>, <code>departBy</code> (within the next 7 days), optional <code>purpose</code> (cab, school, staff, tour…), <code>driver</code>, <code>contact</code>, <code>ref</code> (your own booking number; a ref already used gets <code>409</code>).</td></tr>
+    <tr><td><code>GET /desk/bookings</code></td><td>List this company's bookings and their status (no passenger details for a key).</td></tr>
+    <tr><td><code>POST /desk/import/preview</code></td><td>Check a CSV list (<code>{"csv": "…"}</code>, columns vehicle, from, to, depart, and optional purpose, driver, ref) before adding it.</td></tr>
+    <tr><td><code>POST /desk/import</code></td><td>Add 1–40 checked rows: <code>{"rows":[{"clientKey", "vehicle", "from", "to", "departBy", …}]}</code>. A repeated <code>clientKey</code> is not added twice.</td></tr>
+  </table>
+  <pre>curl -s https://api.hushmile.com/v1/desk/bookings \
+  -H "X-Hushmile-Desk-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"vehicle":"TS09 AB 1234","from":"Hyderabad","to":"Vijayawada","departBy":1796280600000,"ref":"BK-1001"}'</pre>
+  <p>Answers: <code>200</code> done; <code>400</code> a field is wrong (the body says which); <code>401</code> the key is wrong or stopped; <code>403</code> a key cannot do that; <code>409 duplicate</code> that <code>ref</code> is already a booking; <code>429 plan</code> today's bookings on your plan are used. There are no webhooks yet: read the list again to see changes.</p>
+</main>
+<script>
+(function () {
+  var T = {
+    hi: { title: "अपने सिस्टम से बुकिंग भेजें", lead: "बुकिंग कुंजी से आपका बुकिंग सॉफ़्टवेयर आपके Hushmile ऑफ़िस डेस्क में ट्रिप जोड़ सकता है और उनकी स्थिति पढ़ सकता है। सिर्फ़ कंपनी का मालिक डेस्क मेन्यू में कुंजी बना या रोक सकता है।", p1: "कुंजी को पासवर्ड की तरह गुप्त रखें। जिसके पास यह है, वह आपकी कंपनी के लिए बुकिंग जोड़ सकता है।", p2: "कुंजी सिर्फ़ बुकिंग जोड़ और देख सकती है। यह यात्री, पैसे, ड्राइवर के फ़ोन या लोकेशन नहीं देख सकती, न सेटिंग या स्टाफ़ बदल सकती है।", p3: "कुंजी लीक हो तो डेस्क मेन्यू से तुरंत रोकें। हर सिस्टम के लिए नई कुंजी बनाएँ।" },
+    te: { title: "మీ సొంత సిస్టమ్ నుంచి బుకింగ్‌లు పంపండి", lead: "బుకింగ్ కీతో మీ బుకింగ్ సాఫ్ట్‌వేర్ మీ Hushmile ఆఫీసు డెస్క్‌కు ట్రిప్‌లు చేర్చగలదు, వాటి స్థితిని చదవగలదు. కంపెనీ యజమాని మాత్రమే డెస్క్ మెనూలో కీ చేయగలరు లేదా ఆపగలరు.", p1: "కీని పాస్‌వర్డ్ లాగా రహస్యంగా ఉంచండి. అది ఉన్న ఎవరైనా మీ కంపెనీకి బుకింగ్‌లు చేర్చగలరు.", p2: "కీ బుకింగ్‌లను చేర్చడం, చూడడం మాత్రమే చేయగలదు. ప్రయాణికులు, డబ్బు, డ్రైవర్ల ఫోన్లు లేదా లొకేషన్ చూడలేదు; సెట్టింగ్‌లు లేదా సిబ్బందిని మార్చలేదు.", p3: "కీ బయటపడితే డెస్క్ మెనూ నుంచి వెంటనే ఆపండి. ప్రతి సిస్టమ్‌కు కొత్త కీ చేయండి." },
+    ta: { title: "உங்கள் சொந்த அமைப்பிலிருந்து முன்பதிவுகளை அனுப்பவும்", lead: "முன்பதிவு சாவி மூலம் உங்கள் முன்பதிவு மென்பொருள் உங்கள் Hushmile அலுவலக மேசையில் பயணங்களைச் சேர்க்கவும் அவற்றின் நிலையைப் படிக்கவும் முடியும். நிறுவன உரிமையாளர் மட்டுமே மேசை மெனுவில் சாவியை உருவாக்கவோ நிறுத்தவோ முடியும்.", p1: "சாவியைக் கடவுச்சொல் போல ரகசியமாக வைக்கவும். அது உள்ள எவரும் உங்கள் நிறுவனத்துக்கு முன்பதிவுகளைச் சேர்க்கலாம்.", p2: "சாவி முன்பதிவுகளைச் சேர்க்கவும் பார்க்கவும் மட்டுமே முடியும். பயணிகள், பணம், ஓட்டுநர் தொலைபேசிகள் அல்லது இருப்பிடத்தைப் பார்க்காது; அமைப்புகளையோ ஊழியர்களையோ மாற்றாது.", p3: "சாவி கசிந்தால் மேசை மெனுவிலிருந்து உடனே நிறுத்தவும். ஒவ்வொரு அமைப்புக்கும் புதிய சாவியை உருவாக்கவும்." },
+    kn: { title: "ನಿಮ್ಮ ಸ್ವಂತ ವ್ಯವಸ್ಥೆಯಿಂದ ಬುಕಿಂಗ್‌ಗಳನ್ನು ಕಳುಹಿಸಿ", lead: "ಬುಕಿಂಗ್ ಕೀ ಮೂಲಕ ನಿಮ್ಮ ಬುಕಿಂಗ್ ಸಾಫ್ಟ್‌ವೇರ್ ನಿಮ್ಮ Hushmile ಕಚೇರಿ ಡೆಸ್ಕ್‌ಗೆ ಪ್ರಯಾಣಗಳನ್ನು ಸೇರಿಸಬಹುದು ಮತ್ತು ಅವುಗಳ ಸ್ಥಿತಿಯನ್ನು ಓದಬಹುದು. ಕಂಪನಿ ಮಾಲೀಕರು ಮಾತ್ರ ಡೆಸ್ಕ್ ಮೆನುವಿನಲ್ಲಿ ಕೀ ಮಾಡಬಹುದು ಅಥವಾ ನಿಲ್ಲಿಸಬಹುದು.", p1: "ಕೀಯನ್ನು ಪಾಸ್‌ವರ್ಡ್‌ನಂತೆ ರಹಸ್ಯವಾಗಿಡಿ. ಅದು ಇರುವ ಯಾರಾದರೂ ನಿಮ್ಮ ಕಂಪನಿಗೆ ಬುಕಿಂಗ್ ಸೇರಿಸಬಹುದು.", p2: "ಕೀ ಬುಕಿಂಗ್‌ಗಳನ್ನು ಸೇರಿಸಲು ಮತ್ತು ನೋಡಲು ಮಾತ್ರ ಸಾಧ್ಯ. ಪ್ರಯಾಣಿಕರು, ಹಣ, ಚಾಲಕರ ಫೋನ್‌ಗಳು ಅಥವಾ ಸ್ಥಳವನ್ನು ನೋಡದು; ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಅಥವಾ ಸಿಬ್ಬಂದಿಯನ್ನು ಬದಲಿಸದು.", p3: "ಕೀ ಸೋರಿಕೆಯಾದರೆ ಡೆಸ್ಕ್ ಮೆನುವಿನಿಂದ ತಕ್ಷಣ ನಿಲ್ಲಿಸಿ. ಪ್ರತಿ ವ್ಯವಸ್ಥೆಗೆ ಹೊಸ ಕೀ ಮಾಡಿ." }
+  };
+  var want = (location.search.match(/[?&]lang=(hi|te|ta|kn)/) || [])[1] || ((navigator.language || "en").slice(0, 2));
+  var t = T[want];
+  if (!t) return;
+  document.documentElement.lang = want;
+  for (var k in t) { var el = document.getElementById(k); if (el) el.textContent = t[k]; }
+  document.title = t.title;
+})();
+</script>
+</body>
+</html>
