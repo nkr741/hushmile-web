@@ -271,3 +271,17 @@ test("arrival state from the phone (app 1.1.1+128): arriving, at the destination
   assert.equal(sayableMinutes(3), 3);
   assert.equal(staleLeftLine("arriving", 20, old), `Was arriving as of ${clock(old)}.`);
 });
+
+test("multi-day booking: one link, day N of M, and when the same link ends", async () => {
+  const { multiDayLine, viewState: vs } = await import("../hushmile-viewer.js");
+  const at = Date.UTC(2026, 11, 2, 6, 0, 0);
+  assert.equal(multiDayLine(null), "");
+  assert.equal(multiDayLine({ km: 3, updatedAt: at }), "", "single-day journeys show nothing");
+  assert.equal(multiDayLine({ days: 1, day: 1 }), "");
+  const line = multiDayLine({ days: 5, day: 2, until: at + 4 * 86400000 }, at);
+  assert.match(line, /^Day 2 of 5 · Same link until /);
+  assert.equal(multiDayLine({ days: 5, day: 9 }, at), "Day 5 of 5", "capped at the booking's days");
+  const state = vs({ trip: { name: "Imran", to: "Chennai", start: at - 30 * 3600000, totalKm: 140, speedKmh: 50 }, spot: { km: 20, updatedAt: at - 60000, every: 60, days: 5, day: 2, until: at + 3 * 86400000 }, now: at });
+  assert.match(state.days, /^Day 2 of 5/);
+  assert.notEqual(state.tone, "quiet", "still followed past 18 hours");
+});

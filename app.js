@@ -88,6 +88,8 @@ function show(state) {
   $("not-from-phone").hidden = !state.notFromPhone;
   paintSos(state.sos || null);
   paintHelp(state.help || null);
+  $("days").textContent = state.days || "";
+  $("days").hidden = !state.days;
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
 }

@@ -935,6 +935,18 @@ export function dayAndClock(at, now = Date.now()) {
   return t.dayOn({ weekday, day: String(a.getDate()), month, time });
 }
 
+/** A multi-day booking (app 1.1.2+132): one link for every day. The driver's
+ * point says which day it is, how many days the booking has and until when
+ * the same link works. "" for a single-day journey. */
+export function multiDayLine(spot, now = Date.now()) {
+  if (!spot || typeof spot.days !== "number" || spot.days < 2 || typeof spot.day !== "number") return "";
+  const total = Math.min(15, Math.round(spot.days));
+  const n = Math.max(1, Math.min(total, Math.round(spot.day)));
+  const parts = [t.webDayOf({ n: String(n), total: String(total) })];
+  if (typeof spot.until === "number" && spot.until > now) parts.push(t.webSameLinkUntil({ at: dayAndClock(spot.until, now) }));
+  return parts.join(" · ");
+}
+
 /** Same rule as deadAlertApplies in lib/assurance.dart. */
 export function deadAlertApplies(dead, spot) {
   if (!dead || typeof dead.lastAt !== "number") return false;
@@ -1145,7 +1157,7 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, speed: speedText, roads, sos, help });
+  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, speed: speedText, roads, sos, help, days: multiDayLine(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     return end.arrived ? out("Arrived safely", "calm", end.sentence) : out("Tracking stopped", "quiet", end.sentence);
