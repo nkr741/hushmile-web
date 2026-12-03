@@ -144,3 +144,16 @@ test("no language on the privacy page says the desk sees speed", () => {
     assert.doesNotMatch(page, new RegExp(word), word);
   }
 });
+
+test("trip expenses and money are disclosed: receipt photos, owner and admin only, never to the family, no guessed fares", () => {
+  assert.match(page, /<li id="trip-money">/);
+  assert.match(page, /receipt photo/);
+  assert.match(page, /never shown to the traveller or the family/);
+  assert.match(page, /never guesses a fare/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, /data-trip-money/, lang);
+    const p = block.split("<p data-trip-money>")[1].split("</p>")[0];
+    assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
+  }
+});
