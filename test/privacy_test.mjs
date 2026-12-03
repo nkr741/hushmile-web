@@ -157,3 +157,16 @@ test("trip expenses and money are disclosed: receipt photos, owner and admin onl
     assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
   }
 });
+
+test("booking details are disclosed: passengers and stops staff-only, family sees places and times, 400-day records without locations", () => {
+  assert.match(page, /<li id="booking-details">/);
+  assert.match(page, /never the passengers, fares or office notes/);
+  assert.match(page, /400 days/);
+  assert.match(page, /no locations/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    const p = block.split("<p data-booking-details>")[1].split("</p>")[0];
+    assert.match(p, /400/, lang);
+    assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
+  }
+});
