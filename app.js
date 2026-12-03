@@ -90,6 +90,7 @@ function show(state) {
   $("days").textContent = state.days || "";
   $("days").hidden = !state.days;
   paintItinerary(state.itinerary || []);
+  paintEvents(state.events || []);
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
 }
@@ -109,6 +110,17 @@ function paintItinerary(rows) {
     list.append(li);
   }
   box.replaceChildren(Object.assign(document.createElement("div"), { className: "itin-title", textContent: t.webItinTitle() }), list);
+}
+
+/** Pickup confirmed and route changes, oldest first. */
+function paintEvents(rows) {
+  const box = $("events");
+  if (!box) return;
+  box.hidden = !rows.length;
+  if (!rows.length) return box.replaceChildren();
+  const list = document.createElement("ul");
+  for (const r of rows) list.append(Object.assign(document.createElement("li"), { textContent: r.text }));
+  box.replaceChildren(list);
 }
 
 const link = ({ label, href }) => Object.assign(document.createElement("a"), { textContent: label, href, rel: "noopener" });

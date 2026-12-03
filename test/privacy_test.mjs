@@ -170,3 +170,15 @@ test("booking details are disclosed: passengers and stops staff-only, family see
     assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
   }
 });
+
+test("drivers, traveller preferences and vehicles are disclosed: the office's own licence check, staff and the trip's driver only", () => {
+  assert.match(page, /<li id="driver-details">/);
+  assert.match(page, /not a government check/);
+  assert.match(page, /never the instructions, notes or count/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    const p = block.split("<p data-driver-details>")[1].split("</p>")[0];
+    assert.ok(p.length > 200, lang);
+    assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
+  }
+});

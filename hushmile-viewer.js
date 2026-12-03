@@ -964,6 +964,21 @@ export function itineraryRows(spot, now = Date.now()) {
   return out;
 }
 
+/** Wave 3 (API 1.5.22): the driver's phone may say when the pickup was
+ * confirmed (pk) and why the route changed (rc: [{t, r}], at most 10).
+ * Times and a known reason only; never counts, places or notes. */
+const ROUTE_REASONS = ["road_closed", "traffic", "passenger_request", "fuel", "other"];
+export function tripEventRows(spot, now = Date.now()) {
+  if (!spot) return [];
+  const out = [];
+  if (typeof spot.pk === "number" && spot.pk > 0) out.push({ at: spot.pk, text: t.webPickedUp({ at: dayAndClock(spot.pk, now) }) });
+  for (const c of Array.isArray(spot.rc) ? spot.rc.slice(0, 10) : []) {
+    if (!c || typeof c.t !== "number" || !ROUTE_REASONS.includes(c.r)) continue;
+    out.push({ at: c.t, text: t.webRouteChanged({ at: dayAndClock(c.t, now), why: t[`webRc_${c.r}`]() }) });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 /** Same rule as deadAlertApplies in lib/assurance.dart. */
 export function deadAlertApplies(dead, spot) {
   if (!dead || typeof dead.lastAt !== "number") return false;
@@ -1161,7 +1176,7 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now) });
+  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     return end.arrived ? out("Arrived safely", "calm", end.sentence) : out("Tracking stopped", "quiet", end.sentence);
