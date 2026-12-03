@@ -182,3 +182,11 @@ test("drivers, traveller preferences and vehicles are disclosed: the office's ow
     assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
   }
 });
+
+test("wave 4 family features: sealed circle, passenger facts, update thread never on the web, share time", () => {
+  assert.match(page, /<li id="family-112">/);
+  assert.match(page, /only the sealed text/);
+  assert.match(page, /this web page never shows it/);
+  assert.match(page, /never keeps a trip ticket beyond 18 hours/);
+  assert.doesNotMatch(page, /live tracking/i);
+});
