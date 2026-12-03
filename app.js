@@ -90,7 +90,12 @@ function show(state) {
   $("days").textContent = state.days || "";
   $("days").hidden = !state.days;
   paintItinerary(state.itinerary || []);
-  paintEvents(state.events || []);
+  paintEvents(state.timeline && state.timeline.length ? state.timeline : state.events || [], state.timeline && state.timeline.length ? t.webTlTitle() : "");
+  paintAgency(state.agency || null);
+  $("dc").textContent = state.driverChanged || "";
+  $("dc").hidden = !state.driverChanged;
+  $("share-until").textContent = state.shareUntil || "";
+  $("share-until").hidden = !state.shareUntil;
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
 }
@@ -112,15 +117,31 @@ function paintItinerary(rows) {
   box.replaceChildren(Object.assign(document.createElement("div"), { className: "itin-title", textContent: t.webItinTitle() }), list);
 }
 
-/** Pickup confirmed and route changes, oldest first. */
-function paintEvents(rows) {
+/** The trip's timeline (wave 4), oldest first; help rows stand out. */
+function paintEvents(rows, title = "") {
   const box = $("events");
   if (!box) return;
   box.hidden = !rows.length;
   if (!rows.length) return box.replaceChildren();
   const list = document.createElement("ul");
-  for (const r of rows) list.append(Object.assign(document.createElement("li"), { textContent: r.text }));
-  box.replaceChildren(list);
+  for (const r of rows) list.append(Object.assign(document.createElement("li"), { textContent: r.text, className: r.alert ? "alert" : "" }));
+  box.replaceChildren(...(title ? [Object.assign(document.createElement("div"), { className: "itin-title", textContent: title })] : []), list);
+}
+
+/** Who booked the trip, its reference, the office phone and the pickup pin. */
+function paintAgency(card) {
+  const box = $("agency");
+  if (!box) return;
+  box.hidden = !card;
+  if (!card) return box.replaceChildren();
+  const parts = [];
+  for (const line of [card.booked, card.ref, card.pickup]) if (line) parts.push(Object.assign(document.createElement("div"), { textContent: line }));
+  const links = document.createElement("div");
+  links.className = "links";
+  if (card.call) links.append(link(card.call));
+  if (card.map) links.append(link(card.map));
+  if (links.childElementCount) parts.push(links);
+  box.replaceChildren(...parts);
 }
 
 const link = ({ label, href }) => Object.assign(document.createElement("a"), { textContent: label, href, rel: "noopener" });

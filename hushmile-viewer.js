@@ -979,6 +979,68 @@ export function tripEventRows(spot, now = Date.now()) {
   return out.sort((a, b) => a.at - b.at);
 }
 
+/** Wave 4 (API 1.5.22): the company trip's passenger facts, relayed by the
+ * driver's phone as ag {n, ph, ref, pu {l, lat, lng}}. null when absent. */
+export function agencyCard(spot) {
+  const ag = spot && spot.ag && typeof spot.ag === "object" ? spot.ag : null;
+  if (!ag) return null;
+  const s = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const name = s(ag.n, 80), phone = s(ag.ph, 20).replace(/[^0-9+ ]/g, ""), ref = s(ag.ref, 24);
+  const pu = ag.pu && typeof ag.pu === "object" ? ag.pu : null;
+  const okPin = pu && typeof pu.lat === "number" && typeof pu.lng === "number" && Math.abs(pu.lat) <= 90 && Math.abs(pu.lng) <= 180;
+  const place = pu ? s(pu.l, 80) : "";
+  if (!name && !phone && !ref && !okPin) return null;
+  return {
+    booked: name ? t.webAgBooked({ agency: name }) : "",
+    ref: ref ? t.webAgRef({ ref }) : "",
+    call: phone.replace(/[^0-9]/g, "").length >= 6 ? { label: t.webAgCall(), href: dialUrl(phone) } : null,
+    pickup: okPin || place ? t.webAgPickup({ place: place || t.webAgPickupPoint() }) : "",
+    map: okPin ? { label: t.webAgMaps(), href: mapPinUrl(pu.lat, pu.lng) } : null,
+  };
+}
+
+/** The driver or vehicle changed mid-trip (dc {t, d, v}); "" when not. */
+export function driverChangedLine(spot) {
+  const dc = spot && spot.dc && typeof spot.dc === "object" ? spot.dc : null;
+  if (!dc || typeof dc.t !== "number" || typeof dc.d !== "string" || !dc.d.trim()) return "";
+  return t.webDriverChanged({ time: clock(dc.t), driver: dc.d.trim().slice(0, 60), vehicle: typeof dc.v === "string" && dc.v.trim() ? dc.v.trim().slice(0, 20) : "—" });
+}
+
+/** A personal share the traveller limited (item 29): "Sharing until 21:00". */
+export function shareUntilLine(spot, now = Date.now()) {
+  if (!spot || typeof spot.shareUntil !== "number" || spot.shareUntil <= now || spot.revoked) return "";
+  return t.webShareUntil({ time: dayAndClock(spot.shareUntil, now) });
+}
+
+/** Same as familyTimeline in lib/family112.dart (item 33): what happened on
+ * the trip, oldest first, from the driver's own relayed point. The open
+ * update thread ("upd") is never part of this page. */
+export function timelineRows(spot, now = Date.now()) {
+  if (!spot) return [];
+  const rows = [];
+  const s = (v) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
+  const add = (at, text, alert = false) => { if (typeof at === "number" && at > 0) rows.push({ at, text: `${dayAndClock(at, now)} · ${text}`, alert }); };
+  for (const m of Array.isArray(spot.marks) ? spot.marks.slice(-40) : []) {
+    if (!m || typeof m !== "object") continue;
+    if (m.kind === "start") add(m.at, t.webTlStarted());
+    else if (m.kind === "stop") add(m.at, s(m.place) ? t.webTlStop({ place: s(m.place) }) : t.webTlHalted());
+    else if (m.kind === "go") add(m.at, t.webTlMoving());
+  }
+  for (const st of Array.isArray(spot.itin) ? spot.itin.slice(0, 20) : []) if (st && typeof st.r === "number" && s(st.p)) add(st.r, t.webTlReached({ place: s(st.p) }));
+  for (const e of tripEventRows(spot, now)) rows.push({ at: e.at, text: e.text, alert: false });
+  const dc = spot.dc;
+  if (dc && typeof dc.t === "number" && s(dc.d)) add(dc.t, t.webTlDriverChanged({ driver: s(dc.d) }));
+  if (typeof spot.repliedAt === "number" && typeof spot.checkin === "string") {
+    if (spot.checkin === "help") add(spot.repliedAt, t.webTlHelp(), true);
+    else if (spot.checkin === "safe") add(spot.repliedAt, t.webTlSafe());
+    else add(spot.repliedAt, t.webTlReplied({ what: checkinLabel(spot.checkin) }));
+  }
+  if ((spot.lateMin || 0) >= 10 && typeof spot.updatedAt === "number" && !spot.revoked) add(spot.updatedAt, t.webTlLate({ n: String(Math.round(spot.lateMin)) }));
+  const endAt = typeof spot.endAt === "number" ? spot.endAt : spot.revoked && typeof spot.at === "number" ? spot.at : null;
+  if (endAt != null) add(endAt, spot.end === "share_time" ? t.webTlShareEnded() : spot.arrived ? t.webTlArrived() : t.webTlEnded());
+  return rows.sort((a, b) => a.at - b.at);
+}
+
 /** Same rule as deadAlertApplies in lib/assurance.dart. */
 export function deadAlertApplies(dead, spot) {
   if (!dead || typeof dead.lastAt !== "number") return false;
@@ -1144,6 +1206,7 @@ export function endSentence(spot, trip, name, to) {
       away = metresApart([spot.lat, spot.lng], end) / 1000;
     }
   }
+  if (spot.end === "share_time") return { arrived: false, sentence: at == null ? t.webShareEndedClosed() : t.webShareEnded({ name, time: clock(at) }) };
   if (reason === "arrived") return { arrived: true, sentence: t.jsArrived({ name }) };
   if (reason === "expired") return { arrived: false, sentence: t.jsExpired() };
   if (reason === "detected") return { arrived: false, sentence: at == null ? t.endDetected() : t.endDetectedLine({ name, to, time: clock(at) }) };
@@ -1176,7 +1239,7 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now) });
+  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     return end.arrived ? out("Arrived safely", "calm", end.sentence) : out("Tracking stopped", "quiet", end.sentence);
