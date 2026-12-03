@@ -190,3 +190,13 @@ test("wave 4 family features: sealed circle, passenger facts, update thread neve
   assert.match(page, /never keeps a trip ticket beyond 18 hours/);
   assert.doesNotMatch(page, /live tracking/i);
 });
+
+test("privacy page: office safety records (wave 5)", () => {
+  const page = readFileSync(new URL("../privacy.html", import.meta.url), "utf8");
+  assert.match(page, /<li id="safety-112">/);
+  assert.match(page, /adds no location/);
+  assert.match(page, /never a location/);
+  assert.match(page, /only as a fingerprint/);
+  assert.match(page, /not an emergency service: call 112/);
+});
+
