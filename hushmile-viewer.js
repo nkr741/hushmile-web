@@ -947,6 +947,23 @@ export function multiDayLine(spot, now = Date.now()) {
   return parts.join(" · ");
 }
 
+/** The company trip's itinerary (API 1.5.22): the driver's point carries the
+ * ordered stops as {p: place, d: day, t: planned, r: reached}. Places and
+ * times only, never coordinates; at most 20 stops. [] when there are none. */
+export function itineraryRows(spot, now = Date.now()) {
+  if (!spot || !Array.isArray(spot.itin)) return [];
+  const out = [];
+  for (const s of spot.itin.slice(0, 20)) {
+    if (!s || typeof s.p !== "string" || !s.p.trim()) continue;
+    const place = s.p.trim().slice(0, 60);
+    const reached = typeof s.r === "number" && s.r > 0;
+    const when = reached ? t.webItinReached({ at: dayAndClock(s.r, now) }) : typeof s.t === "number" && s.t > 0 ? t.webItinPlanned({ at: dayAndClock(s.t, now) }) : "";
+    const day = typeof s.d === "number" && s.d > 0 ? Math.round(s.d) : 0;
+    out.push({ place, when, reached, day });
+  }
+  return out;
+}
+
 /** Same rule as deadAlertApplies in lib/assurance.dart. */
 export function deadAlertApplies(dead, spot) {
   if (!dead || typeof dead.lastAt !== "number") return false;
@@ -1144,7 +1161,7 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now) });
+  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     return end.arrived ? out("Arrived safely", "calm", end.sentence) : out("Tracking stopped", "quiet", end.sentence);

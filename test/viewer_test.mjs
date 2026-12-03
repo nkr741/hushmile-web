@@ -286,3 +286,28 @@ test("multi-day booking: one link, day N of M, and when the same link ends", asy
   assert.match(state.days, /^Day 2 of 5/);
   assert.notEqual(state.tone, "quiet", "still followed past 18 hours");
 });
+
+test("company trip itinerary: places and times in order, never coordinates", async () => {
+  const { itineraryRows, viewState: vs, setLanguage: lang } = await import("../hushmile-viewer.js");
+  lang("en");
+  const at = Date.UTC(2026, 11, 2, 6, 0, 0);
+  assert.deepEqual(itineraryRows(null), []);
+  assert.deepEqual(itineraryRows({ km: 3 }), [], "no itinerary, nothing shown");
+  const rows = itineraryRows({ itin: [{ p: "Suryapet", t: at + 3600000 }, { p: "  ", t: at }, { p: "Kodad", r: at - 60000, d: 2, lat: 17.1, lng: 79.9 }, "junk"] }, at);
+  assert.equal(rows.length, 2, "empty and broken stops are skipped");
+  assert.equal(rows[0].place, "Suryapet");
+  assert.match(rows[0].when, /^Planned /);
+  assert.equal(rows[0].reached, false);
+  assert.equal(rows[1].reached, true);
+  assert.match(rows[1].when, /^Reached /);
+  assert.equal(rows[1].day, 2);
+  assert.ok(!JSON.stringify(rows).includes("17.1"), "no coordinates");
+  assert.equal(itineraryRows({ itin: Array.from({ length: 30 }, (_, i) => ({ p: `S${i}` })) }).length, 20, "at most 20 stops");
+  const state = vs({ trip: { name: "Imran", to: "Chennai", start: at - 3600000, totalKm: 140, speedKmh: 50 }, spot: { km: 20, updatedAt: at - 60000, every: 60, itin: [{ p: "Suryapet" }] }, now: at });
+  assert.equal(state.itinerary.length, 1);
+  for (const code of ["te", "hi", "ta", "kn"]) {
+    lang(code);
+    assert.notEqual(itineraryRows({ itin: [{ p: "X", t: at }] }, at)[0].when.split(" ")[0], "Planned", code);
+  }
+  lang("en");
+});
