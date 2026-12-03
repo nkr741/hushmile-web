@@ -59,7 +59,8 @@ test("a longer traffic estimate at the start is not well behind", () => {
 test("delay gives one honest reason and never invents traffic", () => {
   const s = viewState({ trip, spot: { km: 30, updatedAt: now - 60000, movedAt: now - 60000, paceKmh: 35 }, now });
   assert.equal(s.title, "At risk");
-  assert.match(s.sentence, /Moving slower than planned \(about 35 km\/h, planned 60\)\./);
+  assert.match(s.sentence, /Moving slower than planned\./);
+  assert.doesNotMatch(s.sentence, /km\/h|35/, "never a speed (app 1.1.2)");
   assert.doesNotMatch(s.sentence, /traffic/i);
   const told = viewState({ trip, spot: { km: 50, updatedAt: now - 60000, movedAt: now - 60000, checkin: "traffic" }, now });
   assert.match(told.sentence, /They said there is traffic\./);
