@@ -73,7 +73,7 @@ function show(state) {
   const waiting = state.waiting === true;
   $("status").classList.toggle("waiting", waiting);
   $("status").style.setProperty("--tone", `var(--${state.tone})`);
-  $("band").textContent = waiting ? t.waitingLabel() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
+  $("band").textContent = waiting ? t.waitingLabel() : state.arrived ? t.webReachedDest() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
   $("sentence").textContent = state.sentence;
   $("body").textContent = state.body || "";
   $("body").hidden = !state.body;

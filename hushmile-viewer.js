@@ -1222,7 +1222,7 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   if (!spot || typeof spot.km !== "number") {
     if (closedTrip || (spot && spot.revoked)) {
       const end = spot ? endSentence(spot, trip, name, to) : { arrived: false, sentence: t.webEnded() };
-      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false };
+      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", arrived: end.arrived, sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false };
     }
     // UX-03: a grey waiting card until the first update arrives.
     return { title: "Waiting for a location", tone: "quiet", sentence: t.stWaiting(), body: t.waitingFirstBody(), waiting: true, lastUpdate: null, kmLeft: trip ? trip.totalKm : null, battery: null, charging: false };
@@ -1242,7 +1242,8 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
-    return end.arrived ? out("Arrived safely", "calm", end.sentence) : out("Tracking stopped", "quiet", end.sentence);
+    // App 1.1.2: the family sees "Reached destination" at once (state.arrived).
+    return end.arrived ? { ...out("Arrived safely", "calm", end.sentence), arrived: true } : out("Tracking stopped", "quiet", end.sentence);
   }
   if (spot.checkin === "help" || (spot.sos === true && spot.checkin !== "safe")) return out("Needs help", "help", place ? t.jsHelpAt({ name, place }) : t.jsHelp({ name }));
   if (spot.paused) return out("Sharing paused", "quiet", t.jsPaused({ name }));

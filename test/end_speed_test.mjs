@@ -90,3 +90,16 @@ test("a check-in reply shows as a status with its age (app 1.4.1 quick replies)"
   assert.equal(repliedLine({ checkin: "break", repliedAt: now - 3 * 60000 }, now), "थोड़ा ब्रेक ले रहे हैं, जवाब 3 मिनट पहले");
   setLanguage("en");
 });
+
+test("app 1.1.2: an arrival reads Reached destination on the page at once", async () => {
+  const { viewState } = await import("../hushmile-viewer.js");
+  const trip = { name: "Naveen", to: "Vijayawada", totalKm: 270, points: [[17.38, 78.48], [16.51, 80.64]] };
+  const s = viewState({ trip, spot: { km: 270, updatedAt: Date.now(), interrupt: "closed", end: "arrived", endAt: Date.now() }, now: Date.now() });
+  assert.equal(s.arrived, true);
+  assert.equal(s.tone, "calm");
+  const ended = viewState({ trip, spot: { km: 100, updatedAt: Date.now(), interrupt: "closed", end: "ended", endAt: Date.now() }, now: Date.now() });
+  assert.notEqual(ended.arrived, true, "an early end is never shown as reached");
+  const { STRINGS } = await import("../i18n.js");
+  for (const l of ["en", "te", "hi", "ta", "kn"]) assert.ok(STRINGS[l].webReachedDest().length > 3, l);
+  assert.equal(STRINGS.en.webReachedDest(), "Reached destination");
+});
