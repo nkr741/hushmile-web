@@ -23,7 +23,7 @@ test("an arrival far from the destination is shown as an end, with the distance"
 test("ended elsewhere and expired read differently", () => {
   setLanguage("en");
   assert.match(endSentence({ end: "ended", endAt: 5, endPlace: "Shaikpet Flyover" }, trip, "Naveen", trip.to).sentence, /^Naveen ended the journey near Shaikpet Flyover at /);
-  assert.match(endSentence({ end: "expired", endAt: 5 }, trip, "Naveen", trip.to).sentence, /expired/);
+  assert.match(endSentence({ end: "expired", endAt: 5 }, trip, "Naveen", trip.to).sentence, /older app version/);
   const state = viewState({ trip, spot: { km: 3, revoked: true, end: "ended", endAt: 5, endPlace: "X", updatedAt: 5 }, now: 10 });
   assert.equal(state.title, "Tracking stopped");
   assert.equal("speed" in state, false);
