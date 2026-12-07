@@ -59,7 +59,8 @@ test("a longer traffic estimate at the start is not well behind", () => {
 test("delay gives one honest reason and never invents traffic", () => {
   const s = viewState({ trip, spot: { km: 30, updatedAt: now - 60000, movedAt: now - 60000, paceKmh: 35 }, now });
   assert.equal(s.title, "At risk");
-  assert.match(s.sentence, /Moving slower than planned \(about 35 km\/h, planned 60\)\./);
+  assert.match(s.sentence, /Moving slower than planned\./);
+  assert.doesNotMatch(s.sentence, /km\/h|35/, "never a speed (app 1.1.2)");
   assert.doesNotMatch(s.sentence, /traffic/i);
   const told = viewState({ trip, spot: { km: 50, updatedAt: now - 60000, movedAt: now - 60000, checkin: "traffic" }, now });
   assert.match(told.sentence, /They said there is traffic\./);
@@ -270,4 +271,66 @@ test("arrival state from the phone (app 1.1.1+128): arriving, at the destination
   assert.equal(sayableMinutes(2.4), null);
   assert.equal(sayableMinutes(3), 3);
   assert.equal(staleLeftLine("arriving", 20, old), `Was arriving as of ${clock(old)}.`);
+});
+
+test("multi-day booking: one link, day N of M, and when the same link ends", async () => {
+  const { multiDayLine, viewState: vs } = await import("../hushmile-viewer.js");
+  const at = Date.UTC(2026, 11, 2, 6, 0, 0);
+  assert.equal(multiDayLine(null), "");
+  assert.equal(multiDayLine({ km: 3, updatedAt: at }), "", "single-day journeys show nothing");
+  assert.equal(multiDayLine({ days: 1, day: 1 }), "");
+  const line = multiDayLine({ days: 5, day: 2, until: at + 4 * 86400000 }, at);
+  assert.match(line, /^Day 2 of 5 · Same link until /);
+  assert.equal(multiDayLine({ days: 5, day: 9 }, at), "Day 5 of 5", "capped at the booking's days");
+  const state = vs({ trip: { name: "Imran", to: "Chennai", start: at - 30 * 3600000, totalKm: 140, speedKmh: 50 }, spot: { km: 20, updatedAt: at - 60000, every: 60, days: 5, day: 2, until: at + 3 * 86400000 }, now: at });
+  assert.match(state.days, /^Day 2 of 5/);
+  assert.notEqual(state.tone, "quiet", "still followed past 18 hours");
+});
+
+test("company trip itinerary: places and times in order, never coordinates", async () => {
+  const { itineraryRows, viewState: vs, setLanguage: lang } = await import("../hushmile-viewer.js");
+  lang("en");
+  const at = Date.UTC(2026, 11, 2, 6, 0, 0);
+  assert.deepEqual(itineraryRows(null), []);
+  assert.deepEqual(itineraryRows({ km: 3 }), [], "no itinerary, nothing shown");
+  const rows = itineraryRows({ itin: [{ p: "Suryapet", t: at + 3600000 }, { p: "  ", t: at }, { p: "Kodad", r: at - 60000, d: 2, lat: 17.1, lng: 79.9 }, "junk"] }, at);
+  assert.equal(rows.length, 2, "empty and broken stops are skipped");
+  assert.equal(rows[0].place, "Suryapet");
+  assert.match(rows[0].when, /^Planned /);
+  assert.equal(rows[0].reached, false);
+  assert.equal(rows[1].reached, true);
+  assert.match(rows[1].when, /^Reached /);
+  assert.equal(rows[1].day, 2);
+  assert.ok(!JSON.stringify(rows).includes("17.1"), "no coordinates");
+  assert.equal(itineraryRows({ itin: Array.from({ length: 30 }, (_, i) => ({ p: `S${i}` })) }).length, 20, "at most 20 stops");
+  const state = vs({ trip: { name: "Imran", to: "Chennai", start: at - 3600000, totalKm: 140, speedKmh: 50 }, spot: { km: 20, updatedAt: at - 60000, every: 60, itin: [{ p: "Suryapet" }] }, now: at });
+  assert.equal(state.itinerary.length, 1);
+  for (const code of ["te", "hi", "ta", "kn"]) {
+    lang(code);
+    assert.notEqual(itineraryRows({ itin: [{ p: "X", t: at }] }, at)[0].when.split(" ")[0], "Planned", code);
+  }
+  lang("en");
+});
+
+test("company trip: pickup confirmed and route changes with a known reason, never counts, places or notes", async () => {
+  const { tripEventRows, viewState: vs, setLanguage: lang } = await import("../hushmile-viewer.js");
+  lang("en");
+  const at = Date.UTC(2026, 11, 3, 6, 0, 0);
+  assert.deepEqual(tripEventRows(null), []);
+  assert.deepEqual(tripEventRows({ km: 3 }), []);
+  const rows = tripEventRows({ pk: at - 3600000, rc: [{ t: at - 60000, r: "road_closed", note: "NH65", place: "Kodad" }, { t: at, r: "made_up" }, "junk"], pax: 3 }, at);
+  assert.equal(rows.length, 2, "unknown reasons are skipped");
+  assert.match(rows[0].text, /^Picked up /);
+  assert.match(rows[1].text, /^Route changed .*: road closed$/);
+  assert.ok(!JSON.stringify(rows).match(/NH65|Kodad|"3"/), "no notes, places or counts");
+  assert.equal(tripEventRows({ rc: Array.from({ length: 30 }, (_, i) => ({ t: at + i, r: "traffic" })) }, at).length, 10, "at most 10");
+  const state = vs({ trip: { name: "Imran", to: "Chennai", start: at - 3600000, totalKm: 140 }, spot: { km: 20, updatedAt: at - 60000, every: 60, pk: at - 600000 }, now: at });
+  assert.equal(state.events.length, 1);
+  for (const code of ["te", "hi", "ta", "kn"]) {
+    lang(code);
+    const r = tripEventRows({ pk: at, rc: [{ t: at, r: "fuel" }] }, at);
+    assert.ok(!r[0].text.startsWith("Picked"), code);
+    assert.ok(!/fuel/.test(r[1].text), code);
+  }
+  lang("en");
 });

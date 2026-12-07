@@ -73,14 +73,13 @@ function show(state) {
   const waiting = state.waiting === true;
   $("status").classList.toggle("waiting", waiting);
   $("status").style.setProperty("--tone", `var(--${state.tone})`);
-  $("band").textContent = waiting ? t.waitingLabel() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
+  $("band").textContent = waiting ? t.waitingLabel() : state.arrived ? t.webReachedDest() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
   $("sentence").textContent = state.sentence;
   $("body").textContent = state.body || "";
   $("body").hidden = !state.body;
   $("status").querySelector(".facts").hidden = waiting;
   $("last").textContent = t.lastUpdate({ at: state.lastUpdate ? `${clock(state.lastUpdate)} · ${t.minAgo({ n: Math.floor((Date.now() - state.lastUpdate) / 60000) })}` : t.notYetReceived() });
   $("left").textContent = state.kmLeft != null ? t.kmLeft({ km: state.kmLeft < 10 ? state.kmLeft.toFixed(1) : String(Math.round(state.kmLeft)) }) : "";
-  $("speed").textContent = state.speed || "";
   const roads = $("roads");
   roads.replaceChildren(...(state.roads || []).map((line) => Object.assign(document.createElement("div"), { textContent: line })));
   roads.hidden = !(state.roads || []).length;
@@ -88,8 +87,61 @@ function show(state) {
   $("not-from-phone").hidden = !state.notFromPhone;
   paintSos(state.sos || null);
   paintHelp(state.help || null);
+  $("days").textContent = state.days || "";
+  $("days").hidden = !state.days;
+  paintItinerary(state.itinerary || []);
+  paintEvents(state.timeline && state.timeline.length ? state.timeline : state.events || [], state.timeline && state.timeline.length ? t.webTlTitle() : "");
+  paintAgency(state.agency || null);
+  $("dc").textContent = state.driverChanged || "";
+  $("dc").hidden = !state.driverChanged;
+  $("share-until").textContent = state.shareUntil || "";
+  $("share-until").hidden = !state.shareUntil;
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
+}
+
+/** The company trip's stops in order; a tick once the driver reached one. */
+function paintItinerary(rows) {
+  const box = $("itin");
+  if (!box) return;
+  box.hidden = !rows.length;
+  if (!rows.length) return box.replaceChildren();
+  const list = document.createElement("ol");
+  for (const r of rows) {
+    const li = document.createElement("li");
+    li.className = r.reached ? "done" : "";
+    li.append(Object.assign(document.createElement("span"), { className: "place", textContent: (r.day ? `${t.webItinDay({ n: String(r.day) })} · ` : "") + r.place }));
+    if (r.when) li.append(Object.assign(document.createElement("span"), { className: "when", textContent: r.when }));
+    list.append(li);
+  }
+  box.replaceChildren(Object.assign(document.createElement("div"), { className: "itin-title", textContent: t.webItinTitle() }), list);
+}
+
+/** The trip's timeline (wave 4), oldest first; help rows stand out. */
+function paintEvents(rows, title = "") {
+  const box = $("events");
+  if (!box) return;
+  box.hidden = !rows.length;
+  if (!rows.length) return box.replaceChildren();
+  const list = document.createElement("ul");
+  for (const r of rows) list.append(Object.assign(document.createElement("li"), { textContent: r.text, className: r.alert ? "alert" : "" }));
+  box.replaceChildren(...(title ? [Object.assign(document.createElement("div"), { className: "itin-title", textContent: title })] : []), list);
+}
+
+/** Who booked the trip, its reference, the office phone and the pickup pin. */
+function paintAgency(card) {
+  const box = $("agency");
+  if (!box) return;
+  box.hidden = !card;
+  if (!card) return box.replaceChildren();
+  const parts = [];
+  for (const line of [card.booked, card.ref, card.pickup]) if (line) parts.push(Object.assign(document.createElement("div"), { textContent: line }));
+  const links = document.createElement("div");
+  links.className = "links";
+  if (card.call) links.append(link(card.call));
+  if (card.map) links.append(link(card.map));
+  if (links.childElementCount) parts.push(links);
+  box.replaceChildren(...parts);
 }
 
 const link = ({ label, href }) => Object.assign(document.createElement("a"), { textContent: label, href, rel: "noopener" });

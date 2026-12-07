@@ -27,6 +27,7 @@
     .enter { font-size: 22px; font-weight: 700; margin: 8px 0 0; line-height: 1.3; }
     .sentence { font-size: 22px; font-weight: 700; margin: 8px 0 12px; line-height: 1.35; overflow-wrap: anywhere; }
     .facts { display:flex; flex-wrap:wrap; gap: 8px 18px; font-weight: 600; }
+    .itin { margin-top: 12px; } .itin-title { font-weight: 700; margin-bottom: 4px; } .itin ol, .itin ul { margin: 0; padding-left: 1.4em; } .itin li { margin: 4px 0; } .itin li.done .place::after { content: " ✓"; color: #1a7f4b; } .itin .when { display: block; font-size: .9rem; opacity: .75; } .events li.alert { color: var(--help, #b3261e); font-weight: 700; } .agency { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.04); } .agency .links { margin-top: 6px; display: flex; gap: 12px; flex-wrap: wrap; }
     .roads { margin-top: 10px; font-size: 1.05rem; line-height: 1.4; } .roads div + div { margin-top: 4px; }
     form { display:flex; gap:8px; margin-top: 12px; }
     input { flex:1; min-width:0; width:100%; font-size: 20px; letter-spacing: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--fg); min-height: 52px; }
@@ -69,8 +70,14 @@
       <div class="band" id="band">Journey</div>
       <div class="sentence" id="sentence"></div>
       <p class="body" id="body" hidden></p>
-      <div class="facts"><span id="last"></span><span id="left"></span><span id="speed"></span><span id="battery"></span></div>
+      <div class="facts"><span id="last"></span><span id="left"></span><span id="battery"></span></div>
+      <div class="days" id="days" hidden></div>
       <div id="roads" class="roads" hidden></div>
+      <div id="itin" class="itin" hidden></div>
+      <div id="share-until" class="days" hidden></div>
+      <div id="agency" class="agency" hidden></div>
+      <div id="dc" class="days" hidden></div>
+      <div id="events" class="itin events" hidden></div>
       <div id="not-from-phone" class="small" hidden></div>
     </section>
     <section id="drop" class="drop" aria-live="polite" hidden><h2 id="drop-title"></h2><div id="drop-code" class="drop-code"></div><p id="drop-body"></p></section>

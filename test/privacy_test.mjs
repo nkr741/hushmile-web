@@ -42,13 +42,14 @@ test("the travel desk is not offered for school buses", () => {
 
 test("company-trip live facts and fuel fills are disclosed in every language", () => {
   assert.match(page, /<span id="desk-live">/);
-  assert.match(page, /speed, average moving speed and distance driven/);
+  assert.match(page, /direction and distance driven \(Hushmile never shows a speed/);
+  assert.doesNotMatch(page, /speed, average moving speed|how fast it is going/);
   assert.match(page, /not an emergency service/);
   assert.doesNotMatch(page, /It does not store the Journey Code or any location/);
   assert.match(page, /note a fuel fill on the trip/);
   assert.match(page, /no bill photo is taken or stored/);
   assert.match(page, /Fuel fills on a company trip/);
-  // Each language says the company desk sees the vehicle's place and speed
+  // Each language says the company desk sees the vehicle's place (never a speed)
   // during a company trip. No app version is named: the Play version (1.8.x)
   // and the new build numbers (1.x) would read as contradictory.
   const desk = { ta: /டெஸ்க்/, kn: /ಡೆಸ್ಕ್/, te: /డెస్క్/, hi: /डेस्क/ };
@@ -122,3 +123,80 @@ test("the safety features and desk additions are disclosed, in every language", 
     assert.deepEqual([...new Set(safety.match(/[A-Za-z]+/g))].filter((w) => !["Hushmile", "SOS", "SMS"].includes(w)), [], lang);
   }
 });
+
+test("fleet care is disclosed: service bills, fuel checks, stoppage report, SOS escalation and backup contact", () => {
+  assert.match(page, /<li id="fleet-care">/);
+  assert.match(page, /bill photo/);
+  assert.match(page, /does not declare or use a camera permission/);
+  assert.match(page, /Check this fill/);
+  assert.match(page, /stoppage report/i);
+  assert.match(page, /never the public trip page/);
+  assert.match(page, /backup contact/);
+  assert.match(page, /call 112/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, /SOS/, lang);
+  }
+});
+
+test("no language on the privacy page says the desk sees speed", () => {
+  for (const word of ["स्पीड", "కి.మీ./గం", "ஸ்பீடு", "ಸ್ಪೀಡ್‌ನಲ್ಲಿ", "ఎంత స్పీడ్‌లో", "कितनी स्पीड"]) {
+    assert.doesNotMatch(page, new RegExp(word), word);
+  }
+});
+
+test("trip expenses and money are disclosed: receipt photos, owner and admin only, never to the family, no guessed fares", () => {
+  assert.match(page, /<li id="trip-money">/);
+  assert.match(page, /receipt photo/);
+  assert.match(page, /never shown to the traveller or the family/);
+  assert.match(page, /never guesses a fare/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, /data-trip-money/, lang);
+    const p = block.split("<p data-trip-money>")[1].split("</p>")[0];
+    assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
+  }
+});
+
+test("booking details are disclosed: passengers and stops staff-only, family sees places and times, 400-day records without locations", () => {
+  assert.match(page, /<li id="booking-details">/);
+  assert.match(page, /never the passengers, fares or office notes/);
+  assert.match(page, /400 days/);
+  assert.match(page, /no locations/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    const p = block.split("<p data-booking-details>")[1].split("</p>")[0];
+    assert.match(p, /400/, lang);
+    assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
+  }
+});
+
+test("drivers, traveller preferences and vehicles are disclosed: the office's own licence check, staff and the trip's driver only", () => {
+  assert.match(page, /<li id="driver-details">/);
+  assert.match(page, /not a government check/);
+  assert.match(page, /never the instructions, notes or count/);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    const p = block.split("<p data-driver-details>")[1].split("</p>")[0];
+    assert.ok(p.length > 200, lang);
+    assert.deepEqual([...new Set(p.match(/[A-Za-z]+/g) || [])], [], lang);
+  }
+});
+
+test("wave 4 family features: sealed circle, passenger facts, update thread never on the web, share time", () => {
+  assert.match(page, /<li id="family-112">/);
+  assert.match(page, /only the sealed text/);
+  assert.match(page, /this web page never shows it/);
+  assert.match(page, /short-lived and renewed only while the journey runs/);
+  assert.doesNotMatch(page, /live tracking/i);
+});
+
+test("privacy page: office safety records (wave 5)", () => {
+  const page = readFileSync(new URL("../privacy.html", import.meta.url), "utf8");
+  assert.match(page, /<li id="safety-112">/);
+  assert.match(page, /adds no location/);
+  assert.match(page, /never a location/);
+  assert.match(page, /only as a fingerprint/);
+  assert.match(page, /not an emergency service: call 112/);
+});
+

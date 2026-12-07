@@ -935,6 +935,113 @@ export function dayAndClock(at, now = Date.now()) {
   return t.dayOn({ weekday, day: String(a.getDate()), month, time });
 }
 
+/** A multi-day booking (app 1.1.2+132): one link for every day. The driver's
+ * point says which day it is, how many days the booking has and until when
+ * the same link works. "" for a single-day journey. */
+export function multiDayLine(spot, now = Date.now()) {
+  if (!spot || typeof spot.days !== "number" || spot.days < 2 || typeof spot.day !== "number") return "";
+  // No fixed maximum (long tours); only a sanity bound on a bad value.
+  const total = Math.min(3660, Math.round(spot.days));
+  const n = Math.max(1, Math.min(total, Math.round(spot.day)));
+  const parts = [t.webDayOf({ n: String(n), total: String(total) })];
+  if (typeof spot.until === "number" && spot.until > now) parts.push(t.webSameLinkUntil({ at: dayAndClock(spot.until, now) }));
+  return parts.join(" · ");
+}
+
+/** The company trip's itinerary (API 1.5.22): the driver's point carries the
+ * ordered stops as {p: place, d: day, t: planned, r: reached}. Places and
+ * times only, never coordinates; at most 20 stops. [] when there are none. */
+export function itineraryRows(spot, now = Date.now()) {
+  if (!spot || !Array.isArray(spot.itin)) return [];
+  const out = [];
+  for (const s of spot.itin.slice(0, 20)) {
+    if (!s || typeof s.p !== "string" || !s.p.trim()) continue;
+    const place = s.p.trim().slice(0, 60);
+    const reached = typeof s.r === "number" && s.r > 0;
+    const when = reached ? t.webItinReached({ at: dayAndClock(s.r, now) }) : typeof s.t === "number" && s.t > 0 ? t.webItinPlanned({ at: dayAndClock(s.t, now) }) : "";
+    const day = typeof s.d === "number" && s.d > 0 ? Math.round(s.d) : 0;
+    out.push({ place, when, reached, day });
+  }
+  return out;
+}
+
+/** Wave 3 (API 1.5.22): the driver's phone may say when the pickup was
+ * confirmed (pk) and why the route changed (rc: [{t, r}], at most 10).
+ * Times and a known reason only; never counts, places or notes. */
+const ROUTE_REASONS = ["road_closed", "traffic", "passenger_request", "fuel", "other"];
+export function tripEventRows(spot, now = Date.now()) {
+  if (!spot) return [];
+  const out = [];
+  if (typeof spot.pk === "number" && spot.pk > 0) out.push({ at: spot.pk, text: t.webPickedUp({ at: dayAndClock(spot.pk, now) }) });
+  for (const c of Array.isArray(spot.rc) ? spot.rc.slice(0, 10) : []) {
+    if (!c || typeof c.t !== "number" || !ROUTE_REASONS.includes(c.r)) continue;
+    out.push({ at: c.t, text: t.webRouteChanged({ at: dayAndClock(c.t, now), why: t[`webRc_${c.r}`]() }) });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** Wave 4 (API 1.5.22): the company trip's passenger facts, relayed by the
+ * driver's phone as ag {n, ph, ref, pu {l, lat, lng}}. null when absent. */
+export function agencyCard(spot) {
+  const ag = spot && spot.ag && typeof spot.ag === "object" ? spot.ag : null;
+  if (!ag) return null;
+  const s = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const name = s(ag.n, 80), phone = s(ag.ph, 20).replace(/[^0-9+ ]/g, ""), ref = s(ag.ref, 24);
+  const pu = ag.pu && typeof ag.pu === "object" ? ag.pu : null;
+  const okPin = pu && typeof pu.lat === "number" && typeof pu.lng === "number" && Math.abs(pu.lat) <= 90 && Math.abs(pu.lng) <= 180;
+  const place = pu ? s(pu.l, 80) : "";
+  if (!name && !phone && !ref && !okPin) return null;
+  return {
+    booked: name ? t.webAgBooked({ agency: name }) : "",
+    ref: ref ? t.webAgRef({ ref }) : "",
+    call: phone.replace(/[^0-9]/g, "").length >= 6 ? { label: t.webAgCall(), href: dialUrl(phone) } : null,
+    pickup: okPin || place ? t.webAgPickup({ place: place || t.webAgPickupPoint() }) : "",
+    map: okPin ? { label: t.webAgMaps(), href: mapPinUrl(pu.lat, pu.lng) } : null,
+  };
+}
+
+/** The driver or vehicle changed mid-trip (dc {t, d, v}); "" when not. */
+export function driverChangedLine(spot) {
+  const dc = spot && spot.dc && typeof spot.dc === "object" ? spot.dc : null;
+  if (!dc || typeof dc.t !== "number" || typeof dc.d !== "string" || !dc.d.trim()) return "";
+  return t.webDriverChanged({ time: clock(dc.t), driver: dc.d.trim().slice(0, 60), vehicle: typeof dc.v === "string" && dc.v.trim() ? dc.v.trim().slice(0, 20) : "—" });
+}
+
+/** A personal share the traveller limited (item 29): "Sharing until 21:00". */
+export function shareUntilLine(spot, now = Date.now()) {
+  if (!spot || typeof spot.shareUntil !== "number" || spot.shareUntil <= now || spot.revoked) return "";
+  return t.webShareUntil({ time: dayAndClock(spot.shareUntil, now) });
+}
+
+/** Same as familyTimeline in lib/family112.dart (item 33): what happened on
+ * the trip, oldest first, from the driver's own relayed point. The open
+ * update thread ("upd") is never part of this page. */
+export function timelineRows(spot, now = Date.now()) {
+  if (!spot) return [];
+  const rows = [];
+  const s = (v) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
+  const add = (at, text, alert = false) => { if (typeof at === "number" && at > 0) rows.push({ at, text: `${dayAndClock(at, now)} · ${text}`, alert }); };
+  for (const m of Array.isArray(spot.marks) ? spot.marks.slice(-40) : []) {
+    if (!m || typeof m !== "object") continue;
+    if (m.kind === "start") add(m.at, t.webTlStarted());
+    else if (m.kind === "stop") add(m.at, s(m.place) ? t.webTlStop({ place: s(m.place) }) : t.webTlHalted());
+    else if (m.kind === "go") add(m.at, t.webTlMoving());
+  }
+  for (const st of Array.isArray(spot.itin) ? spot.itin.slice(0, 20) : []) if (st && typeof st.r === "number" && s(st.p)) add(st.r, t.webTlReached({ place: s(st.p) }));
+  for (const e of tripEventRows(spot, now)) rows.push({ at: e.at, text: e.text, alert: false });
+  const dc = spot.dc;
+  if (dc && typeof dc.t === "number" && s(dc.d)) add(dc.t, t.webTlDriverChanged({ driver: s(dc.d) }));
+  if (typeof spot.repliedAt === "number" && typeof spot.checkin === "string") {
+    if (spot.checkin === "help") add(spot.repliedAt, t.webTlHelp(), true);
+    else if (spot.checkin === "safe") add(spot.repliedAt, t.webTlSafe());
+    else add(spot.repliedAt, t.webTlReplied({ what: checkinLabel(spot.checkin) }));
+  }
+  if ((spot.lateMin || 0) >= 10 && typeof spot.updatedAt === "number" && !spot.revoked) add(spot.updatedAt, t.webTlLate({ n: String(Math.round(spot.lateMin)) }));
+  const endAt = typeof spot.endAt === "number" ? spot.endAt : spot.revoked && typeof spot.at === "number" ? spot.at : null;
+  if (endAt != null) add(endAt, spot.end === "share_time" ? t.webTlShareEnded() : spot.arrived ? t.webTlArrived() : t.webTlEnded());
+  return rows.sort((a, b) => a.at - b.at);
+}
+
 /** Same rule as deadAlertApplies in lib/assurance.dart. */
 export function deadAlertApplies(dead, spot) {
   if (!dead || typeof dead.lastAt !== "number") return false;
@@ -967,7 +1074,7 @@ export function delayReason({ stillMin, stopsMin, paceKmh, plannedKmh, driverSai
   if (why === "rain") return t.rsRain();
   // Waiting at a toll plaza is part of the road, not a stop.
   if (stillMin >= 10 && stopKind !== "toll") return stopPlace ? t.rsStoppedNear({ n: stillMin, place: stopPlace }) : t.rsStopped({ n: stillMin });
-  if (paceKmh != null && plannedKmh > 0 && paceKmh < plannedKmh * 0.8) return t.rsSlow({ pace: paceKmh, plan: Math.round(plannedKmh) });
+  if (paceKmh != null && plannedKmh > 0 && paceKmh < plannedKmh * 0.8) return t.rsSlow();
   if (offKm > 2 || why === "offroute") return t.rsOffRoute();
   if (stopsMin >= 10) return t.rsStops({ n: stopsMin });
   return null;
@@ -1087,7 +1194,7 @@ function atDestination(trip, lat, lng, accuracyM) {
 export function endSentence(spot, trip, name, to) {
   const at = typeof spot.endAt === "number" ? spot.endAt : typeof spot.at === "number" ? spot.at : null;
   const place = typeof spot.endPlace === "string" && spot.endPlace ? spot.endPlace : typeof spot.place === "string" && spot.place ? spot.place : null;
-  let reason = ["arrived", "ended", "expired", "detected"].includes(spot.end) ? spot.end : null;
+  let reason = ["arrived", "ended", "expired", "detected", "auto"].includes(spot.end) ? spot.end : null;
   let saidArrived = spot.endSaid === "arrived";
   let away = typeof spot.endAwayKm === "number" ? spot.endAwayKm : null;
   if (!reason) {
@@ -1100,7 +1207,10 @@ export function endSentence(spot, trip, name, to) {
       away = metresApart([spot.lat, spot.lng], end) / 1000;
     }
   }
+  if (spot.end === "share_time") return { arrived: false, sentence: at == null ? t.webShareEndedClosed() : t.webShareEnded({ name, time: clock(at) }) };
   if (reason === "arrived") return { arrived: true, sentence: t.jsArrived({ name }) };
+  // App 1.1.2: ended by itself at the destination pin (tight circle + dwell).
+  if (reason === "auto") return { arrived: true, sentence: at == null ? t.webReachedDest() : t.endAutoLine({ name, to, time: clock(at) }) };
   if (reason === "expired") return { arrived: false, sentence: t.jsExpired() };
   if (reason === "detected") return { arrived: false, sentence: at == null ? t.endDetected() : t.endDetectedLine({ name, to, time: clock(at) }) };
   if (at == null) return { arrived: false, sentence: spot.revoked ? t.webEnded() : t.jsEndedEarly() };
@@ -1109,25 +1219,13 @@ export function endSentence(spot, trip, name, to) {
   return { arrived: false, sentence: t.endedAtTime({ name, time: clock(at) }) };
 }
 
-/** Speed at the last update and the average while moving (lib/speed.dart);
- * null for points from older phones. Shown with its age, never as live. */
-export function speedLine(spot, now = Date.now()) {
-  if (!spot || typeof spot.kmh !== "number" || !(spot.kmh >= 0) || spot.kmh > 400) return null;
-  const at = typeof spot.kmhAt === "number" ? spot.kmhAt : typeof spot.updatedAt === "number" ? spot.updatedAt : null;
-  const value = spot.kmh === 0 ? t.speedStopped() : t.speedNow({ kmh: Math.round(spot.kmh) });
-  const ago = at == null ? null : now - at < 60000 ? t.speedJustNow() : t.minAgo({ n: Math.floor((now - at) / 60000) });
-  const line = ago ? t.speedAt({ speed: value, ago }) : value;
-  const avg = typeof spot.avgKmh === "number" && spot.avgKmh > 0 ? t.speedAvg({ kmh: Math.round(spot.avgKmh) }) : null;
-  return avg ? `${line} · ${avg}` : line;
-}
-
 export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = false, weak = null }) {
   const name = trip ? trip.name : t.webDriver();
   const to = trip ? trip.to : t.webDestination();
   if (!spot || typeof spot.km !== "number") {
     if (closedTrip || (spot && spot.revoked)) {
       const end = spot ? endSentence(spot, trip, name, to) : { arrived: false, sentence: t.webEnded() };
-      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false, speed: null };
+      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", arrived: end.arrived, sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false };
     }
     // UX-03: a grey waiting card until the first update arrives.
     return { title: "Waiting for a location", tone: "quiet", sentence: t.stWaiting(), body: t.waitingFirstBody(), waiting: true, lastUpdate: null, kmLeft: trip ? trip.totalKm : null, battery: null, charging: false };
@@ -1141,14 +1239,14 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   // Under 10% and not charging: one calm warning on any live status.
   const low = battery != null && !charging && battery < 10 ? ` ${t.jsBatteryLow({ n: battery })}` : "";
   const closed = spot.revoked || spot.interrupt === "closed";
-  const speedText = closed ? null : speedLine(spot, now);
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, speed: speedText, roads, sos, help });
+  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
-    return end.arrived ? out("Arrived safely", "calm", end.sentence) : out("Tracking stopped", "quiet", end.sentence);
+    // App 1.1.2: the family sees "Reached destination" at once (state.arrived).
+    return end.arrived ? { ...out("Arrived safely", "calm", end.sentence), arrived: true } : out("Tracking stopped", "quiet", end.sentence);
   }
   if (spot.checkin === "help" || (spot.sos === true && spot.checkin !== "safe")) return out("Needs help", "help", place ? t.jsHelpAt({ name, place }) : t.jsHelp({ name }));
   if (spot.paused) return out("Sharing paused", "quiet", t.jsPaused({ name }));
@@ -1294,7 +1392,7 @@ export async function load(code, fetcher = globalThis.fetch, now = Date.now(), l
     // dead: it may not have started. Leave the page open. Do not send
     // "seen" when the link already has the key.
     // UX-31: a heading, then the advice in normal text.
-    return { title: "Waiting", tone: "quiet", sentence: t.stWaiting(), body: t.webWaitingBody(), lastUpdate: null, kmLeft: null, battery: null, charging: false, speed: null, roads: [], waiting: true, map: null, linkKey: key || null };
+    return { title: "Waiting", tone: "quiet", sentence: t.stWaiting(), body: t.webWaitingBody(), lastUpdate: null, kmLeft: null, battery: null, charging: false, roads: [], waiting: true, map: null, linkKey: key || null };
   }
   let state = viewState({ trip, spot, dead, now, closedTrip });
   // Only a quiet phone needs the weak-signal hint, so only then ask for it.

@@ -1,0 +1,7 @@
+
+# Never commit secrets (hacker checklist #13)
+.env
+.env.*
+*.pem
+*.p12
+*.p8
