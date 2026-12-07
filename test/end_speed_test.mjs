@@ -116,3 +116,10 @@ test("auto end at the destination reads as reached; early end is neutral", () =>
   assert.equal(e.arrived, false);
   assert.doesNotMatch(e.sentence, /reached/i);
 });
+
+test("a 30-day tour reads day 22 of 30 (no 15-day cap)", () => {
+  setLanguage("en");
+  const line = viewer.multiDayLine({ days: 30, day: 22 }, Date.now());
+  assert.match(line, /22/);
+  assert.match(line, /30/);
+});

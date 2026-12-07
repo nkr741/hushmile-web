@@ -940,7 +940,8 @@ export function dayAndClock(at, now = Date.now()) {
  * the same link works. "" for a single-day journey. */
 export function multiDayLine(spot, now = Date.now()) {
   if (!spot || typeof spot.days !== "number" || spot.days < 2 || typeof spot.day !== "number") return "";
-  const total = Math.min(15, Math.round(spot.days));
+  // No fixed maximum (long tours); only a sanity bound on a bad value.
+  const total = Math.min(3660, Math.round(spot.days));
   const n = Math.max(1, Math.min(total, Math.round(spot.day)));
   const parts = [t.webDayOf({ n: String(n), total: String(total) })];
   if (typeof spot.until === "number" && spot.until > now) parts.push(t.webSameLinkUntil({ at: dayAndClock(spot.until, now) }));
