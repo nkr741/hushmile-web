@@ -1193,7 +1193,7 @@ function atDestination(trip, lat, lng, accuracyM) {
 export function endSentence(spot, trip, name, to) {
   const at = typeof spot.endAt === "number" ? spot.endAt : typeof spot.at === "number" ? spot.at : null;
   const place = typeof spot.endPlace === "string" && spot.endPlace ? spot.endPlace : typeof spot.place === "string" && spot.place ? spot.place : null;
-  let reason = ["arrived", "ended", "expired", "detected"].includes(spot.end) ? spot.end : null;
+  let reason = ["arrived", "ended", "expired", "detected", "auto"].includes(spot.end) ? spot.end : null;
   let saidArrived = spot.endSaid === "arrived";
   let away = typeof spot.endAwayKm === "number" ? spot.endAwayKm : null;
   if (!reason) {
@@ -1208,6 +1208,8 @@ export function endSentence(spot, trip, name, to) {
   }
   if (spot.end === "share_time") return { arrived: false, sentence: at == null ? t.webShareEndedClosed() : t.webShareEnded({ name, time: clock(at) }) };
   if (reason === "arrived") return { arrived: true, sentence: t.jsArrived({ name }) };
+  // App 1.1.2: ended by itself at the destination pin (tight circle + dwell).
+  if (reason === "auto") return { arrived: true, sentence: at == null ? t.webReachedDest() : t.endAutoLine({ name, to, time: clock(at) }) };
   if (reason === "expired") return { arrived: false, sentence: t.jsExpired() };
   if (reason === "detected") return { arrived: false, sentence: at == null ? t.endDetected() : t.endDetectedLine({ name, to, time: clock(at) }) };
   if (at == null) return { arrived: false, sentence: spot.revoked ? t.webEnded() : t.jsEndedEarly() };

@@ -103,3 +103,16 @@ test("app 1.1.2: an arrival reads Reached destination on the page at once", asyn
   for (const l of ["en", "te", "hi", "ta", "kn"]) assert.ok(STRINGS[l].webReachedDest().length > 3, l);
   assert.equal(STRINGS.en.webReachedDest(), "Reached destination");
 });
+
+// App 1.1.2 auto-end at the destination pin: "Reached destination", arrived.
+// An early end stays neutral ("Journey ended"), never "reached".
+test("auto end at the destination reads as reached; early end is neutral", () => {
+  setLanguage("en");
+  const r = endSentence({ end: "auto", endAt: Date.UTC(2026, 11, 7, 8, 40), arrived: true }, null, "Ravi", "MGBS");
+  assert.equal(r.arrived, true);
+  assert.match(r.sentence, /reached MGBS/);
+  assert.match(r.sentence, /ended by itself/);
+  const e = endSentence({ end: "ended", endAt: Date.UTC(2026, 11, 7, 8, 40) }, null, "Ravi", "MGBS");
+  assert.equal(e.arrived, false);
+  assert.doesNotMatch(e.sentence, /reached/i);
+});
