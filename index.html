@@ -51,6 +51,8 @@
     .sos .call a { display: block; text-align: center; margin-top: 10px; }
     .sos .links a { flex: 1 1 0; text-align: center; background: transparent; color: #fff; border: 1px solid #fff; }
     .sos a { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 16px; border-radius: 22px; background: #fff; color: #8e1b24; font-weight: 700; text-decoration: none; }
+    .drop-rate { display: inline-flex; margin-top: 10px; min-height: 48px; align-items: center; padding: 0 18px; border-radius: 14px; background: #2d69fc; color: #fff; font-weight: 700; text-decoration: none; }
+    .drop-rate[hidden] { display: none; }
     .drop { border-radius: 20px; padding: 14px; margin-top: 12px; background: var(--card); border: 2px solid #2d69fc; text-align: center; }
     .drop h2 { margin: 0 0 6px; font-size: 1.1rem; } .drop p { margin: 6px 0 0; line-height: 1.4; color: var(--muted); }
     .drop-code { font-size: 2.6rem; font-weight: 800; letter-spacing: .4em; padding-left: .4em; font-variant-numeric: tabular-nums; }
@@ -80,7 +82,7 @@
       <div id="events" class="itin events" hidden></div>
       <div id="not-from-phone" class="small" hidden></div>
     </section>
-    <section id="drop" class="drop" aria-live="polite" hidden><h2 id="drop-title"></h2><div id="drop-code" class="drop-code"></div><p id="drop-body"></p></section>
+    <section id="drop" class="drop" aria-live="polite" hidden><h2 id="drop-title"></h2><div id="drop-code" class="drop-code"></div><p id="drop-body"></p><a id="drop-rate" class="drop-rate" href="./check.html" hidden></a></section>
     <section id="help" class="help" hidden><h2 id="help-title"></h2><div id="help-links" class="links"></div><div id="help-search" class="links" style="margin-top:8px"></div><div id="help-note" class="small"></div></section>
     <section id="map-box" class="map-box" hidden><div id="map" role="region" aria-label="Map of the journey"></div><div class="legend"><span id="legend-planned"><i style="background:#2d69fc"></i><span id="legend-planned-text"></span></span><span id="legend-driven" hidden><i style="background:#0e7c66"></i><span id="legend-driven-text"></span></span></div><div id="map-note" class="map-note"></div></section>
     <form id="form" autocomplete="off">
