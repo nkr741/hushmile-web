@@ -107,3 +107,38 @@ test("UX-35: people back fold into one list; one Undo for 10 seconds", () => {
   const html = readFileSync(new URL("../tour.html", import.meta.url), "utf8");
   assert.match(html, /id="undo" role="status" hidden/);
 });
+
+// ---- 1.1.3: reasons when a halt ends, halt log, self check-in ----
+import { LEAVE_REASONS, logLine, reasonsComplete } from "../tour.js";
+import { LANGUAGES } from "../hushmile-viewer.js";
+
+test("a halt ends only with a known reason for every missing person", () => {
+  const missing = [{ id: "a", name: "Asha" }, { id: "b", name: "Bhaskar" }];
+  assert.equal(reasonsComplete(missing, {}), false);
+  assert.equal(reasonsComplete(missing, { a: "waiting" }), false);
+  assert.equal(reasonsComplete(missing, { a: "waiting", b: "bogus" }), false);
+  assert.equal(reasonsComplete(missing, { a: "waiting", b: "left_tour" }), true);
+  assert.equal(reasonsComplete([], {}), true);
+  assert.deepEqual(LEAVE_REASONS, ["left_tour", "travelling_separately", "waiting", "other"]);
+});
+
+test("halt log lines exist for every server kind in all five languages", () => {
+  const kinds = ["halt_start", "halt_end", "left_missing", "self_checkin", "guide_tick", "guide_untick", "moved_out", "moved_in"];
+  for (const lang of LANGUAGES) {
+    setLanguage(lang);
+    for (const k of kinds) {
+      const line = logLine({ kind: k, name: "Asha", reason: "waiting" });
+      assert.ok(line && !line.includes("undefined"), `${lang} ${k}`);
+    }
+    assert.match(logLine({ kind: "left_missing", name: "Asha", reason: "" }), new RegExp(t.webTourWhy_not_given()));
+    assert.equal(logLine({ kind: "unknown_kind" }), "");
+    for (const r of LEAVE_REASONS) assert.ok(t[`webTourWhy_${r}`]().length > 0);
+  }
+  setLanguage("en");
+});
+
+test("the guide page loads the QR maker before the page script", () => {
+  const page = readFileSync(new URL("../tour.html", import.meta.url), "utf8");
+  assert.ok(page.indexOf("vendor/qrcode.js") > 0 && page.indexOf("vendor/qrcode.js") < page.indexOf("tour.js"));
+  assert.ok(readFileSync(new URL("../vendor/LICENSE-qrcode.txt", import.meta.url), "utf8").includes("MIT"));
+});

@@ -7,7 +7,7 @@
 // api.hushmile.com in a POST body, never in a URL. No accounts, no photos.
 // The server decides which link is which (the answer's "role").
 
-import { LANGUAGE_INFO } from "./i18n.js";
+import { LANGUAGE_INFO, STRINGS } from "./i18n.js";
 import { clock, language, LANGUAGES, pickLanguage, setLanguage, t } from "./hushmile-viewer.js";
 
 export const TOUR_API = "https://api.hushmile.com/v1/tour";
@@ -119,6 +119,23 @@ export async function tourPost(path, body, fetcher = globalThis.fetch) {
   }
 }
 
+/** 1.1.3: the reasons a guide gives for a person not on board when a halt ends. */
+export const LEAVE_REASONS = ["left_tour", "travelling_separately", "waiting", "other"];
+
+/** True when every missing person has a known reason. */
+export function reasonsComplete(missing, reasons) {
+  return (missing || []).every((m) => LEAVE_REASONS.includes((reasons || {})[m.id]));
+}
+
+/** One line of the halt log in the page language ("" for kinds it does not know). */
+export function logLine(row) {
+  const known = (k) => typeof STRINGS.en[k] === "function";
+  const key = `webTourLog_${row && row.kind}`;
+  if (!known(key)) return "";
+  const why = row.reason && known(`webTourWhy_${row.reason}`) ? t[`webTourWhy_${row.reason}`]() : row.reason || t.webTourWhy_not_given();
+  return t[key]({ name: row.name || "", reason: why });
+}
+
 // ---- Page ------------------------------------------------------------------
 
 function el(tag, props = {}, ...kids) {
@@ -146,6 +163,7 @@ function startPage() {
   let minutes = HALT_DEFAULT_MIN;
   let undo = null; // {id, name, until}
   let undoTimer = null;
+  let why = null; // {missing: [{id, name}], reasons: {id: reason}} while ending a halt with people missing
 
   const now = () => Date.now() + skew;
 
@@ -161,8 +179,13 @@ function startPage() {
     } else {
       note = errorWords(res.status, res.body && res.body.error);
       if (res.status === 401) view = null;
+      if (res.status === 409 && res.body && res.body.error === "need_reason") {
+        note = "";
+        why = { missing: res.body.missing || [], reasons: why ? why.reasons : {} };
+      }
     }
     paint();
+    return res;
   }
 
   function paintStatic() {
@@ -191,7 +214,11 @@ function startPage() {
       const row = el("div", { className: "row" });
       if (h.kind === "open" || h.kind === "late") {
         row.append(el("button", { type: "button", textContent: t.webTourExtend(), onclick: () => call("halt", { action: "extend", minutes: EXTEND_MIN }) }));
-        row.append(el("button", { type: "button", className: "ghost", textContent: t.webTourEnd(), onclick: () => call("halt", { action: "end" }) }));
+        row.append(el("button", { type: "button", className: "ghost", id: "halt-end", textContent: t.webTourEnd(), onclick: () => {
+          const missing = view.missing || [];
+          if (missing.length) { why = { missing, reasons: {} }; paint(); return; }
+          call("halt", { action: "end", reasons: {} });
+        } }));
       } else {
         const mins = el("input", { type: "number", min: "1", max: String(HALT_MAX_MIN), value: String(minutes), inputMode: "numeric", id: "halt-min" });
         mins.addEventListener("input", () => { minutes = Number(mins.value) || HALT_DEFAULT_MIN; });
@@ -227,6 +254,48 @@ function startPage() {
       row.append(el("button", { type: "button", className: "link", textContent: t.webTourRemove(), onclick: () => { if (confirm(`${t.webTourRemove()}: ${p.name}?`)) call("pax", { remove: [p.id] }); } }));
     }
     return row;
+  }
+
+  /** Ending a halt with people missing: one reason per name (1.1.3). */
+  function whyCard() {
+    const box = el("section", { className: "card warn", id: "why" });
+    box.append(el("h2", { textContent: t.webTourWhyTitle() }));
+    box.append(el("p", { className: "sub", textContent: t.webTourWhyHint() }));
+    for (const m of why.missing) {
+      const sel = el("select", { id: `why-${m.id}` }, el("option", { value: "", textContent: "—" }), ...LEAVE_REASONS.map((r) => el("option", { value: r, textContent: t[`webTourWhy_${r}`]() })));
+      sel.value = why.reasons[m.id] || "";
+      sel.addEventListener("change", () => { why.reasons[m.id] = sel.value; done.disabled = !reasonsComplete(why.missing, why.reasons); });
+      box.append(el("label", { className: "field" }, el("span", { className: "name", textContent: m.name }), sel));
+    }
+    const done = el("button", { type: "button", id: "why-end", textContent: t.webTourEndNow(), onclick: async () => {
+      if (!reasonsComplete(why.missing, why.reasons)) return;
+      const res = await call("halt", { action: "end", reasons: why.reasons });
+      if (res && res.ok) { why = null; paint(); }
+    } });
+    done.disabled = !reasonsComplete(why.missing, why.reasons);
+    box.append(el("div", { className: "row" }, done, el("button", { type: "button", className: "ghost", textContent: t.webTourCancel(), onclick: () => { why = null; paint(); } })));
+    return box;
+  }
+
+  /** The self check-in link for the current halt, as a QR for passengers' own cameras. */
+  function checkinCard(url) {
+    const box = el("section", { className: "card", id: "checkin" });
+    box.append(el("h2", { textContent: t.webTourCheckin() }));
+    const qr = globalThis.qrcode;
+    if (typeof qr === "function") {
+      try {
+        const code = qr(0, "M");
+        code.addData(url);
+        code.make();
+        box.append(el("img", { className: "qr", alt: t.webTourCheckin(), src: code.createDataURL(6, 2) }));
+      } catch {}
+    }
+    box.append(el("p", { className: "sub", textContent: t.webTourCheckinHint() }));
+    box.append(el("button", { type: "button", className: "ghost", textContent: t.webTourCheckinShare(), onclick: () => {
+      if (navigator.share) navigator.share({ url }).catch(() => {});
+      else navigator.clipboard?.writeText(url).catch(() => {});
+    } }));
+    return box;
   }
 
   /** A tap on "I'm back": one Undo for 10 seconds instead of one under every name. */
@@ -268,6 +337,8 @@ function startPage() {
     body.append(el("p", { className: "sub", textContent: [trip, route].filter(Boolean).join(" — ") }));
     if (note) body.append(el("p", { className: "card warn", textContent: note }));
     body.append(haltCard(guide));
+    if (guide && why && why.missing.length) body.append(whyCard());
+    if (guide && view.checkin && view.open !== false) body.append(checkinCard(view.checkin));
     const h = haltState(view, now());
     const halting = h.kind === "open" || h.kind === "late";
     const people = guide ? missingFirst(view.pax) : view.pax || [];
@@ -302,6 +373,12 @@ function startPage() {
           if (!note) box.value = "";
         } })));
       body.append(el("p", { className: "note", textContent: t.webTourGuideOnly() }));
+    }
+    if (guide && (view.log || []).length) {
+      const fold = el("details", { className: "fold", id: "tour-log" });
+      fold.append(el("summary", { textContent: t.webTourLog() }));
+      fold.append(el("ul", { className: "log" }, ...view.log.map((r) => ({ r, line: logLine(r) })).filter((x) => x.line).map((x) => el("li", { textContent: `${clock(x.r.at)} · ${x.line}` }))));
+      body.append(fold);
     }
     if (view.now) body.append(el("p", { className: "note", textContent: t.webTourUpdated({ time: clock(now()) }) }));
   }
