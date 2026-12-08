@@ -27,7 +27,7 @@
 <body>
 <main>
   <header><a href="./"><img class="mark" src="./img/logo-64.png" width="40" height="40" alt="Hushmile home"></a><h1>Hushmile privacy policy</h1></header>
-  <p>Last updated 3 December 2026 (app version <span id="app-version">1.1.2, build 132</span>). Applies to the Hushmile Android app (app.hushmile.journey) and the web viewer at watch.hushmile.com. Older links at nkr741.github.io/hushmile-web open the same pages. This is the privacy policy linked from Google Play.</p>
+  <p>Last updated 9 December 2026 (app version <span id="app-version">1.1.3, build 138</span>). Applies to the Hushmile Android app (app.hushmile.journey) and the web viewer at watch.hushmile.com. Older links at nkr741.github.io/hushmile-web open the same pages. This is the privacy policy linked from Google Play.</p>
 
   <h2>In short</h2>
   <p>Hushmile lets someone share one road trip with the people they choose. A family journey needs no account. A travel company can create a desk account. Hushmile runs its own small server (api.hushmile.com) that relays encrypted updates and passes place search and traffic times to Google. It cannot read journey updates. Those updates are encrypted on the traveller's phone with a key made from the Journey Code and a random link key that travels only in the shared link. Only someone with that code can read them. We cannot read them. We do not sell personal data.</p>
@@ -144,6 +144,8 @@
     <tr><td>Document expiry dates (company vehicles and drivers)</td><td>App functionality for the company: reminders; dates only, no documents or photos</td><td>Yes, to the company account</td><td>Yes</td><td>Until the office removes them or the company is deleted</td></tr>
     <tr><td>Trusted contact groups</td><td>App functionality on the phone: SOS by SMS and sharing a journey; never sent to Hushmile</td><td>No (not collected)</td><td>Yes</td><td>On your phone only</td></tr>
     <tr><td>Audio (voice command)</td><td>App functionality; only with <em>Allow online speech</em> on, sent by the phone to its own speech service, not to Hushmile</td><td>No</td><td>Yes, off by default</td><td>Not kept by Hushmile</td></tr>
+    <tr><td>Partner vehicle owners: name, phone, agreed payouts and due dates (travel desk)</td><td>App functionality for the company: checking that the customer's payments cover what the partner is owed</td><td>Yes, to the company account</td><td>Yes</td><td>Until the company removes them; payouts 400 days with the trip records</td></tr>
+    <tr><td>Pre-trip vehicle checks, trip papers ticks, lost and found items, receipts the office asks for (company trips)</td><td>App functionality for the company: closing trips and returning lost items; receipt photos are chosen from the gallery (no camera)</td><td>Yes, to the company account</td><td>Yes</td><td>With the trip (30 days); lost and found items 90 days</td></tr>
     <tr><td>Crash logs (error reports)</td><td>App stability: app version and error type</td><td>No</td><td>Yes, off by default</td><td>Latest 200 reports, at most 90 days</td></tr>
     <tr><td>Crash logs, diagnostics, map use (Google Maps SDK)</td><td>Collected by Google's SDK in builds with a Maps key, for the map</td><td>No (per Google)</td><td>Only in those builds</td><td>Under Google's policy</td></tr>
     <tr><td>Device ID: Firebase installation ID and push token (Android)</td><td>App functionality: delivering wake-ups</td><td>No</td><td>Needed for wake-ups</td><td>Until the app is uninstalled</td></tr>
@@ -158,6 +160,26 @@
   <h2>Keeping and deleting data</h2>
   <p>Journey details on the phone are kept only for the current journey and the last arrival screen. Ending a journey sends a "closed" notice so the code stops opening it, and relay copies expire after about 19 hours (12 hours on ntfy.sh). Uninstalling the app or clearing its storage deletes everything on that phone, including a saved company sign-in.</p>
   <p>A family journey is not linked to a name or email on our server. What the server keeps for it is encrypted messages that expire, a locked link key that expires, and anonymous weak-signal counts that are not tied to a person. A company account is linked to an email. Its bookings last 30 days, or until the company deletes the account in Travel desk. To ask us to delete anything else, email the address under Contact. We reply within 30 days, confirm what we hold, and delete what we find that is linked to you.</p>
+
+  <h2 id="retention">How long travel desk records are kept</h2>
+  <p>This is the same schedule the app shows (Travel desk, <em>Privacy and data</em>) and the server publishes at <code>https://api.hushmile.com/v1/retention</code>. Records are removed automatically when their time ends; deleting a booking or the company removes its records at once.</p>
+  <table>
+    <tr><th>What</th><th>Kept</th></tr>
+    <tr><td>Bookings and everything recorded on a trip (route points, messages, alerts, expenses, checks, receipts, passenger lists, consent records) and short-lived 1.6.1 desk records</td><td>30 days</td></tr>
+    <tr><td>Trip records for reports and the money kept with them (payments, advances, settlements, partner payouts, quotes and their versions, monthly summaries)</td><td>400 days</td></tr>
+    <tr><td>The office audit log</td><td>365 days</td></tr>
+    <tr><td>Vehicle service history and service bills</td><td>1095 days</td></tr>
+    <tr><td>Document renewal history and daily usage counts (13 months)</td><td>396 days</td></tr>
+    <tr><td>New sign-in notices, lost and found items, crash reports</td><td>90 days</td></tr>
+    <tr><td>The log of data-removal requests (a hash and the last 4 digits of the number, never the number)</td><td>1095 days</td></tr>
+    <tr><td>Family circles not used for a year</td><td>365 days</td></tr>
+    <tr><td>Company data: sign-ins, vehicles, drivers, travellers, branches, documents, settings, rate cards, invoices, checklists, partners</td><td>until removed by the company or the company is deleted</td></tr>
+    <tr><td>Sign-in sessions, one-time codes, action keys and other records that end when they expire</td><td>until it expires (at most 30 days)</td></tr>
+    <tr><td>Caches of public map, weather and help answers, and anonymous signal counts (at most 40 days)</td><td>40 days</td></tr>
+    <tr><td>Hushmile&#x27;s own subscription invoices and payments, kept as tax records</td><td>as tax records</td></tr>
+    <tr><td>Plans, settings and Hushmile staff sign-ins; no traveller data</td><td>while in use</td></tr>
+  </table>
+  <p id="removal-requests"><strong>Removing a person's details.</strong> When someone asks a travel company to remove them, the office records the request in the app. Their name and phone number are removed at once from that company's bookings, passenger lists, travellers, quotes and messages; trips and money totals stay. Only a one-way hash and the last 4 digits of the number are kept, for 3 years, as proof that the request was handled. The office can also export its consent records as a spreadsheet with phone numbers shortened to the last 4 digits.</p>
 
   <h2 id="delete-account">Delete a travel desk account or your data</h2>
   <ul>

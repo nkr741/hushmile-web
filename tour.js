@@ -136,6 +136,38 @@ export function logLine(row) {
   return t[key]({ name: row.name || "", reason: why });
 }
 
+/** 1.1.3+138: the whole-tour count line ("34 expected. 33 confirmed. One
+ * still needs checking before departure."), or the ready line. */
+export function crossHeadline(v) {
+  const expected = Number(v && v.expected) || 0;
+  const confirmed = Number(v && v.confirmed) || 0;
+  const open = Number(v && v.open) || 0;
+  if (expected > 0 && open === 0) return t.webXcReady({ n: expected });
+  return t.webXcHead({ expected, confirmed, needs: t.webXcNeeds({ n: open }) });
+}
+
+/** Why one person still needs checking, in the page language. */
+export function crossWhy(n) {
+  const vehicle = n.vehicle || "";
+  switch (n.why) {
+    case "on_two_lists": return t.webXcTwoLists({ vehicles: [vehicle, ...(n.also || [])].filter(Boolean).join(", ") });
+    case "moved": return t.webXcMoved({ from: n.movedFrom || "", vehicle });
+    case "no_check_yet": return t.webXcNoCheck({ vehicle });
+    default: return t.webXcNotTicked({ vehicle });
+  }
+}
+
+/** The answer to a stop change, in plain words. */
+export function swapWords(res) {
+  if (res && res.ok && res.body && res.body.saved) return t.webSwOk();
+  const check = (res && res.body && (res.body.check || res.body)) || {};
+  const why = (check.whyNot || [])[0] || {};
+  if (why.code === "late_arrival") return t.webSwLate({ n: why.lateMin || 1 });
+  if (why.code === "next_booking") return t.webSwNext({ n: why.shortMin || 1 });
+  if (res && res.status === 0) return t.webTourOffline();
+  return t.webSwCant();
+}
+
 // ---- Page ------------------------------------------------------------------
 
 function el(tag, props = {}, ...kids) {
@@ -164,6 +196,9 @@ function startPage() {
   let undo = null; // {id, name, until}
   let undoTimer = null;
   let why = null; // {missing: [{id, name}], reasons: {id: reason}} while ending a halt with people missing
+  let cross = null; // 1.1.3+138: the whole-tour passenger check, when asked
+  let stops = null; // 1.1.3+138: the stops the guide may swap, when shown
+  let swapNote = "";
 
   const now = () => Date.now() + skew;
 
@@ -324,6 +359,62 @@ function startPage() {
     } }));
   }
 
+
+  /** 1.1.3+138: one count for every vehicle of the tour (read only). */
+  function crossCard() {
+    const box = el("section", { className: "card", id: "crosscheck" });
+    box.append(el("h2", { textContent: t.webXcTitle() }));
+    if (cross) {
+      box.append(el("div", { className: cross.open ? "big warn" : "big ok", id: "xc-head", textContent: crossHeadline(cross) }));
+      if ((cross.need || []).length) box.append(el("ul", { className: "people" }, ...cross.need.map((n) => el("li", { className: "person" }, el("span", { className: "name", textContent: n.name || "" }), el("span", { className: "sub", textContent: crossWhy(n) })))));
+      for (const v of cross.vehicles || []) box.append(el("div", { className: "sub", textContent: t.webXcVehicleLine({ vehicle: v.vehicle || "", confirmed: v.confirmed || 0, listed: v.listed || 0 }) }));
+    }
+    box.append(el("div", { className: "row" }, el("button", { type: "button", id: "xc-run", className: cross ? "ghost" : "", textContent: t.webXcRun(), onclick: async () => {
+      const res = await tourPost("crosscheck", { tour: link.tour, key: link.key });
+      if (res.ok && res.body) cross = res.body;
+      else note = errorWords(res.status, res.body && res.body.error);
+      paint();
+    } })));
+    return box;
+  }
+
+  /** 1.1.3+138: swap a stop or switch an optional one, same price only. */
+  function swapCard() {
+    const box = el("section", { className: "card", id: "swap" });
+    box.append(el("h2", { textContent: t.webSwTitle() }));
+    box.append(el("p", { className: "sub", textContent: t.webSwHint() }));
+    if (swapNote) box.append(el("p", { className: "warn", id: "sw-note", textContent: swapNote }));
+    if (!stops) {
+      box.append(el("button", { type: "button", className: "ghost", id: "sw-show", textContent: t.webSwShow(), onclick: async () => {
+        const res = await tourPost("swap/check", { tour: link.tour, key: link.key });
+        stops = res.ok && res.body ? res.body.stops || [] : [];
+        if (!res.ok) swapNote = errorWords(res.status, res.body && res.body.error);
+        paint();
+      } }));
+      return box;
+    }
+    const change = (ask) => async () => {
+      const opKey = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => b.toString(16).padStart(2, "0")).join("");
+      const res = await tourPost("swap", { tour: link.tour, key: link.key, ...ask, opKey });
+      swapNote = swapWords(res);
+      const again = await tourPost("swap/check", { tour: link.tour, key: link.key });
+      if (again.ok && again.body) stops = again.body.stops || [];
+      paint();
+    };
+    const offerable = stops.filter((s) => (s.group || s.optional) && !s.reached);
+    if (!offerable.length) box.append(el("p", { className: "sub", textContent: t.webSwNone() }));
+    const list = el("ul", { className: "people" });
+    for (const s of stops) {
+      const row = el("li", { className: s.active ? "person" : "person back" }, el("span", { className: "name", textContent: s.place }));
+      if (s.reached) row.append(el("span", { className: "ok", textContent: `✓ ${t.webSwReached()}` }));
+      else if (s.group && !s.active) row.append(el("button", { type: "button", className: "ghost", textContent: t.webSwChoose({ place: s.place }), onclick: change({ group: s.group, choose: s.id }) }));
+      else if (s.optional && !s.group) row.append(el("button", { type: "button", className: "ghost", textContent: s.active ? t.webSwOff({ place: s.place }) : t.webSwOn({ place: s.place }), onclick: change({ toggle: s.id }) }));
+      list.append(row);
+    }
+    box.append(list);
+    return box;
+  }
+
   function paint() {
     const body = $("body");
     body.replaceChildren();
@@ -360,6 +451,8 @@ function startPage() {
       }
     }
     if (halting) body.append(el("p", { className: "note", textContent: t.webTourCountHeads() }));
+    if (guide && view.open !== false) body.append(swapCard());
+    if (guide) body.append(crossCard());
     if (guide && view.open !== false) {
       const box = el("textarea", { id: "names", rows: 4, placeholder: t.webTourAddHint() });
       body.append(el("section", { className: "card" },
