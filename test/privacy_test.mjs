@@ -42,7 +42,9 @@ test("the travel desk is not offered for school buses", () => {
 
 test("company-trip live facts and fuel fills are disclosed in every language", () => {
   assert.match(page, /<span id="desk-live">/);
-  assert.match(page, /direction and distance driven \(Hushmile never shows a speed/);
+  // 1.1.3: the desk (and only the desk) sees an approximate speed again.
+  assert.match(page, /direction and distance driven and its approximate speed/);
+  assert.match(page, /never to families, watch or passenger links, group codes or booking keys/);
   assert.doesNotMatch(page, /speed, average moving speed|how fast it is going/);
   assert.match(page, /not an emergency service/);
   assert.doesNotMatch(page, /It does not store the Journey Code or any location/);
@@ -53,9 +55,11 @@ test("company-trip live facts and fuel fills are disclosed in every language", (
   // during a company trip. No app version is named: the Play version (1.8.x)
   // and the new build numbers (1.x) would read as contradictory.
   const desk = { ta: /டெஸ்க்/, kn: /ಡೆಸ್ಕ್/, te: /డెస్క్/, hi: /डेस्क/ };
+  const speedOnlyDesk = { ta: /தோராயமான வேகம/, kn: /ಅಂದಾಜು ವೇಗ/, te: /సుమారు వేగం/, hi: /अनुमानित स्पीड/ };
   for (const lang of ["ta", "kn", "te", "hi"]) {
     const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
     assert.match(block, desk[lang], lang);
+    assert.match(block, speedOnlyDesk[lang], lang);
   }
   assert.doesNotMatch(page, /app version 1\.0\.0|build 122/);
 });
@@ -139,10 +143,15 @@ test("fleet care is disclosed: service bills, fuel checks, stoppage report, SOS 
   }
 });
 
-test("no language on the privacy page says the desk sees speed", () => {
-  for (const word of ["स्पीड", "కి.మీ./గం", "ஸ்பீடு", "ಸ್ಪೀಡ್‌ನಲ್ಲಿ", "ఎంత స్పీడ్‌లో", "कितनी स्पीड"]) {
-    assert.doesNotMatch(page, new RegExp(word), word);
+// 1.1.3: speed is for the company desk only. Each language that mentions
+// it also says the family never sees it.
+test("every language says speed is for the company desk only, never the family", () => {
+  const never = { ta: /குடும்பத்துக்கு வேகம் ஒருபோதும் காட்டப்படாது/, kn: /ಕುಟುಂಬಕ್ಕೆ ವೇಗ ಯಾವತ್ತೂ ತೋರಿಸಲ್ಲ/, te: /కుటుంబానికి వేగం ఎప్పుడూ చూపించం/, hi: /परिवार को स्पीड कभी नहीं दिखाई जाती/ };
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, never[lang], lang);
   }
+  assert.match(page, /Families never see a vehicle's speed/);
 });
 
 test("trip expenses and money are disclosed: receipt photos, owner and admin only, never to the family, no guessed fares", () => {
