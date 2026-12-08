@@ -455,7 +455,72 @@ async function checkSignedOnce(kind, plain) {
   if (ok === false) return { state: "broken" };
   delete body._pk;
   delete body._sg;
-  return { state: ok ? "valid" : "unknown", pub: tail[1], clean: body };
+  let chain = null;
+  if (Object.prototype.hasOwnProperty.call(body, "_kc")) {
+    if (ok) {
+      chain = await chainProof(kind, plain, body._kc, tail[1]);
+      if (!chain) return { state: "broken" };
+    }
+    delete body._kc;
+  }
+  return { state: ok ? "valid" : "unknown", pub: tail[1], clean: body, chain };
+}
+
+// ---- Key chain (app 1.1.3+138, API 1.6.1; the app's lib/write_key.dart) ----
+// After a handover the new phone writes with its own key Kn; the key before
+// it signed "hushmile-chain-v1\n<root>\n<n>\n<Kn>\n<from>" at the server's
+// handover time, and each message from Kn carries that chain ("_kc"). A point
+// is kept only when it is signed by the key whose window holds its relay time.
+const CHAIN_CONTEXT = "hushmile-chain-v1";
+const knownChains = new Map(); // bare code -> [{n, pub, from, sig}]
+
+async function chainProof(kind, plain, kc, root) {
+  if (!kc || typeof kc !== "object" || !Number.isInteger(kc.n) || !Array.isArray(kc.ch) || typeof kc.pk !== "string" || typeof kc.sg !== "string") return null;
+  if (kc.n < 1 || kc.n > 16 || kc.ch.length !== kc.n || !/^[A-Za-z0-9_-]{43}$/.test(kc.pk) || !/^[A-Za-z0-9_-]{86}$/.test(kc.sg)) return null;
+  const used = new Set([root]);
+  const links = [];
+  let prev = root;
+  let lastFrom = -1;
+  for (let i = 0; i < kc.ch.length; i++) {
+    const raw = kc.ch[i];
+    if (!Array.isArray(raw) || raw.length !== 4) return null;
+    const [n, pub, from, sig] = raw;
+    if (n !== i + 1 || typeof pub !== "string" || !Number.isInteger(from) || typeof sig !== "string" || from <= lastFrom || used.has(pub)) return null;
+    let pk, sg;
+    try { pk = fromB64url(prev); sg = fromB64url(sig); } catch { return null; }
+    if (pk.length !== 32 || sg.length !== 64) return null;
+    if ((await verifyEd25519(pk, sg, enc.encode(`${CHAIN_CONTEXT}\n${root}\n${n}\n${pub}\n${from}`))) !== true) return null;
+    used.add(pub);
+    prev = pub;
+    lastFrom = from;
+    links.push({ n, pub, from, sig });
+  }
+  if (kc.pk !== prev) return null;
+  const seg = `"sg":"${kc.sg}"},"_pk":"${root}","_sg":"`;
+  const at = plain.lastIndexOf(seg);
+  if (at < 0 || at + seg.length + 88 !== plain.length) return null;
+  const base = `${plain.slice(0, at)}"sg":"${SIG_PLACEHOLDER}"},"_pk":"${root}","_sg":"${SIG_PLACEHOLDER}"}`;
+  let pk, sg;
+  try { pk = fromB64url(kc.pk); sg = fromB64url(kc.sg); } catch { return null; }
+  const ok = await verifyEd25519(pk, sg, enc.encode(`${MESSAGE_SIG_CONTEXT}\n${kind}\n${base}`));
+  return ok === true ? links : null;
+}
+
+function chainPrefix(a, b) {
+  if (a.length > b.length) return false;
+  return a.every((l, i) => l.n === b[i].n && l.pub === b[i].pub && l.from === b[i].from && l.sig === b[i].sig);
+}
+
+/** Key number n's window holds the relay time atS (seconds). */
+export function inKeyWindow(chain, n, atS) {
+  const lo = atS * 1000;
+  const from = n === 0 ? 0 : chain[n - 1].from;
+  const until = n < chain.length ? chain[n].from : null;
+  return lo + 999 >= from && (until == null || lo < until);
+}
+
+export function knownChainFor(code) {
+  return knownChains.get(bareCode(code)) || [];
 }
 
 function dropped(code, kind, plain) {
@@ -477,6 +542,7 @@ export function trustedPubFor(code) {
 /** Tests: forget proven keys and dropped updates. */
 export function resetTrust() {
   trustedPubs.clear();
+  knownChains.clear();
   notFromPhone.clear();
   sigChecks.clear();
 }
@@ -559,11 +625,24 @@ async function latestOn(code, kind, since, fetcher, relays, link) {
   const ok = read.map((r) => rankRelay(topic, kind, r));
   // Decide after every relay answered: one may hold the proof the other lacks.
   const trusted = link ? trustedPubs.get(bareCode(code)) : null;
+  // The key chain: the longest valid chain from the proven root.
+  let chain = knownChainFor(code);
+  if (trusted) {
+    for (const r of read) for (const item of r.items) {
+      if (item.pub === trusted && item.chain && chainPrefix(chain, item.chain) && item.chain.length > chain.length) chain = item.chain;
+    }
+    if (chain.length) knownChains.set(bareCode(code), chain);
+  }
   let best = null;
   for (const found of ok) {
     if (!found) continue;
     if (trusted) {
-      if (found.byPub.has(trusted) && newer(found.byPub.get(trusted), best)) best = found.byPub.get(trusted);
+      for (const [k, item] of found.byPub) {
+        if (!k.startsWith(`${trusted}#`)) continue;
+        const n = item.chain ? item.chain.length : 0;
+        if ((item.chain && !chainPrefix(item.chain, chain)) || !inKeyWindow(chain, n, item.at[0])) { dropped(code, kind, item.plain); continue; }
+        if (newer(item, best)) best = item;
+      }
       if (found.unsigned) dropped(code, kind, found.unsigned.plain);
     } else {
       // No proven key: as before (a journey from an older app, or no link key).
@@ -612,7 +691,7 @@ async function readRelay(relay, topic, code, kind, since, fetcher, link) {
       // This browser cannot check a signature (no Ed25519 at all): as before.
       body = check.clean;
     }
-    items.push({ time: event.time, body, plain, pub: check.state === "valid" ? check.pub : null });
+    items.push({ time: event.time, body, plain, pub: check.state === "valid" ? check.pub : null, chain: check.state === "valid" ? check.chain || null : null });
   }
   return { key, kept, kind, items, lastId, allIds };
 }
@@ -629,13 +708,15 @@ function rankRelay(topic, kind, { key, kept, items, lastId, allIds }) {
   let unsigned = retime(kept ? kept.unsigned : null);
   const byPub = new Map(kept ? [...kept.byPub].map(([pub, item]) => [pub, retime(item)]) : []);
   let order = kept ? kept.order : 0;
-  for (const { time: relayTime, body, plain, pub } of items) {
+  for (const { time: relayTime, body, plain, pub, chain } of items) {
     const time = firstRelayTime(topic, plain, relayTime);
     const at = [time, order++];
     if (body && typeof body === "object" && time > 0) body.relayAt = time * 1000;
-    const item = { at, body, plain };
+    const item = { at, body, plain, chain: chain || null };
     if (pub) {
-      if (newer(item, byPub.get(pub))) byPub.set(pub, item);
+      // Per key of the chain (the root's own messages are #0).
+      const k = `${pub}#${chain ? chain.length : 0}`;
+      if (newer(item, byPub.get(k))) byPub.set(k, item);
     } else if (newer(item, unsigned)) unsigned = item;
   }
   if (kind !== "dead" && allIds && (lastId || kept)) reads.set(key, { lastId: lastId || kept.lastId, unsigned, byPub, order });
