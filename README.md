@@ -63,3 +63,7 @@ Why not the Google Maps JavaScript API here: it is billed per map load after
 10,000 free loads a month (Dynamic Maps, USD 7 per 1,000 after that), and
 every family member opening a link is a load. OpenFreeMap costs nothing at
 any volume.
+
+## Public checks (app 1.1.3)
+
+`check.html` (`check.js`, `check-i18n.js`, `passkeys.js`): invoice verify (`#i<id>`, Ed25519 signature checked in the browser), "is this my cab" (`#c<sticker>`, distance worked out in the browser, location never sent), tour self check-in (`#k<tour>.<code>`, valid for the current halt only), quote (`#q<key>`) and trip rating (`#r<dropkey>`, linked from the drop-off card after the trip). No sign-in, five languages, strict CSP. The journey page forwards these hashes to `check.html` and keeps up to 5 drop-off keys in this browser (`hushmile-pass-keys`) for the cab check.

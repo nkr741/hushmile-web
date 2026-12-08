@@ -37,7 +37,10 @@
     .fold { margin-top: 12px; border-top: 1px solid var(--line); } .fold summary { cursor: pointer; font-weight: 700; color: var(--ok); padding: 12px 0; min-height: 48px; display: flex; align-items: center; }
     #undo { position: fixed; left: 12px; right: 12px; bottom: 12px; max-width: 536px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 14px; background: #16181d; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
     #undo[hidden] { display: none; } #undo span { flex: 1; } #undo button { background: transparent; color: #8ab0ff; }
-  </style>
+      .qr { display: block; width: min(260px, 70vw); height: auto; margin: 8px auto; image-rendering: pixelated; background: #fff; padding: 6px; border-radius: 12px; }
+    .log { padding-left: 1.1em; margin: 6px 0; font-size: .92rem; }
+    #why select { min-height: 48px; font: inherit; width: 100%; }
+</style>
 </head>
 <body>
   <main id="tour-page">
@@ -50,6 +53,7 @@
     <div id="undo" role="status" hidden></div>
     <p class="note"><a id="privacy" href="./privacy.html">Privacy</a></p>
   </main>
+  <script src="./vendor/qrcode.js"></script>
   <script type="module" src="./tour.js"></script>
 </body>
 </html>

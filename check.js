@@ -1,0 +1,295 @@
+// Hushmile 1.1.3 public checks, no sign-in (watch.hushmile.com/check.html):
+//   #i<id>            is this invoice genuine and unchanged (with the amount on the paper)
+//   #c<sticker>       is this my cab (vehicle sticker; distance worked out in this browser)
+//   #k<tour>.<code>   back at the vehicle (self check-in at a tour halt)
+//   #q<key>           a quote from the agency
+//   #r<dropkey>       rate the trip (from the passenger's drop-off link)
+// The pure rules below are exported for the tests (test/check_test.mjs).
+import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
+import { readKeys, rememberKey, PASS_KEYS } from "./passkeys.js";
+export { readKeys, rememberKey, PASS_KEYS };
+
+export const API = "https://api.hushmile.com/v1";
+export const NEAR_METRES = 300;
+
+/** Which check a link opens. */
+export function route(hash) {
+  const h = String(hash || "").replace(/^#/, "");
+  let m;
+  if ((m = /^i([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "invoice", id: m[1] };
+  if ((m = /^c([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "cab", sticker: m[1] };
+  if ((m = /^k([0-9a-f]{32})\.([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "checkin", tour: m[1], code: m[2] };
+  if ((m = /^q([A-Za-z0-9_-]{24})$/.exec(h))) return { kind: "quote", key: m[1] };
+  if ((m = /^r([0-9a-f]{32})$/.exec(h))) return { kind: "rate", key: m[1] };
+  return null;
+}
+
+/** Great-circle distance in metres (same as the server's cabMetres). */
+export function metres(lat1, lng1, lat2, lng2) {
+  const r = 6371000, rad = Math.PI / 180;
+  const p1 = lat1 * rad, p2 = lat2 * rad, dp = (lat2 - lat1) * rad, dl = (lng2 - lng1) * rad;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * r * Math.asin(Math.sqrt(a));
+}
+
+/** The cab verdict (mirrors the server's cabVerdict). */
+export function cabVerdict(state, m, located, near = NEAR_METRES) {
+  if (state === "check_distance") return !located ? "amber" : m <= near ? "green" : "red";
+  if (state === "red" || state === "amber") return state;
+  return "none";
+}
+
+/** Rupees from paise, Indian grouping. */
+export function rupees(paise) {
+  const v = Number(paise || 0) / 100;
+  return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+}
+export function rupeesPlain(r) {
+  const v = Number(r || 0);
+  return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+/** Invoice state -> tone, title, body. */
+export function invoiceView(t, v) {
+  const agency = v.name || "", number = v.number || "", day = v.day || "";
+  switch (v.state) {
+    case "matches": return { tone: "good", title: t.invMatches, body: t.invMatchesBody({ agency, number, day }) };
+    case "corrected": return { tone: "warn", title: t.invCorrected, body: t.invCorrectedBody({ list: (v.creditNotes || []).map((c) => `${c.number} (${c.day}, ${rupees(c.amount)})`).join("; "), payable: rupees(v.payable) }) };
+    case "cancelled": return { tone: "quiet", title: t.invCancelled, body: t.invCancelledBody };
+    case "does_not_match": return { tone: "bad", title: t.invNoMatch, body: v.reason === "amount" ? t.invAmount({ claimed: rupees(v.claimed), total: rupees(v.total) }) : v.reason === "missing" ? t.invMissing : t.invChanged };
+    case "broken": return { tone: "bad", title: t.invBroken, body: t.invBrokenBody };
+    default: return { tone: "bad", title: t.invUnknown, body: t.invUnknownBody };
+  }
+}
+
+/** Cab state -> tone, title, body (verdict from cabVerdict). */
+export function cabView(t, v, verdict, m) {
+  const plate = v.plate || "", driver = v.driver || "";
+  if (v.state === "unknown") return { tone: "bad", title: t.cabUnknown, body: t.cabUnknownBody, alarm: true };
+  if (v.state === "registered") return { tone: "quiet", title: t.cabRegistered({ plate }), body: t.cabRegisteredBody({ agency: v.agency || "" }) };
+  if (v.state === "red") return { tone: "bad", title: t.cabRed, body: t.cabRedBody({ plate, booked: (v.booked || []).join(", ") }), alarm: true };
+  if (v.state === "amber") return { tone: "warn", title: t.cabAmber, body: t.cabOffline({ plate, driver }) };
+  if (verdict === "green") return { tone: "good", title: t.cabGreen, body: t.cabGreenBody({ plate, driver, ref: v.ref || "" }) };
+  if (verdict === "red") return { tone: "bad", title: t.cabRed, body: t.cabFar({ plate, metres: Math.round(m) }), alarm: true };
+  return { tone: "warn", title: t.cabAmber, body: t.cabNoLoc({ plate, driver }) };
+}
+
+export function pickLang(saved, prefs) {
+  if (CHECK_LANGS.includes(saved)) return saved;
+  for (const p of prefs || []) {
+    const c = String(p || "").slice(0, 2).toLowerCase();
+    if (CHECK_LANGS.includes(c)) return c;
+  }
+  return "en";
+}
+
+export async function post(path, body, fetchFn = globalThis.fetch) {
+  try {
+    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let json = null;
+    try { json = await res.json(); } catch {}
+    return { status: res.status, body: json || {} };
+  } catch {
+    return { status: 0, body: {} };
+  }
+}
+
+function b64(s) { return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); }
+
+/** Ed25519 check of the invoice record in this browser (WebCrypto or TweetNaCl). */
+export async function checkSignature(v) {
+  if (!v || !v.key || !v.record || !v.sig) return null;
+  const key = b64(v.key), rec = b64(v.record), sig = b64(v.sig);
+  try {
+    const k = await crypto.subtle.importKey("raw", key, { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "Ed25519" }, k, sig, rec);
+  } catch {}
+  const nacl = globalThis.nacl;
+  if (nacl && nacl.sign && nacl.sign.detached) return nacl.sign.detached.verify(rec, sig, key);
+  return null;
+}
+
+// ---- Page (browser only) ------------------------------------------------------------
+
+if (typeof document !== "undefined") {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") e.className = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid != null) e.append(kid);
+    return e;
+  };
+  let lang = pickLang((() => { try { return localStorage.getItem("hushmile-lang"); } catch { return null; } })(), navigator.languages || [navigator.language]);
+  let t = CHECK_STRINGS[lang];
+  const out = $("out");
+  const clock = (ms) => new Date(ms).toLocaleString(lang === "en" ? "en-IN" : `${lang}-IN`, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const dayOf = (ms) => new Date(ms).toLocaleDateString(lang === "en" ? "en-IN" : `${lang}-IN`, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const card = (v) => el("section", { class: `card ${v.tone}${v.alarm ? " alarm" : ""}`, role: v.tone === "bad" ? "alert" : "status" }, el("h2", {}, v.title), el("p", {}, v.body));
+  const say = (text, tone = "quiet") => { out.replaceChildren(card({ tone, title: t.title, body: text })); };
+  const failText = (r) => (r.status === 0 ? t.offline : r.status === 429 ? t.busy : t.badLink);
+
+  function langPicker() {
+    const sel = $("lang");
+    sel.replaceChildren(...CHECK_LANGS.map((c) => el("option", { value: c }, { en: "English", hi: "हिन्दी", te: "తెలుగు", ta: "தமிழ்", kn: "ಕನ್ನಡ" }[c])));
+    sel.value = lang;
+    sel.onchange = () => { lang = sel.value; t = CHECK_STRINGS[lang]; try { localStorage.setItem("hushmile-lang", lang); } catch {} document.documentElement.lang = lang; run(); };
+    document.documentElement.lang = lang;
+  }
+
+  async function invoice(r, amount) {
+    say(t.loading);
+    const body = { id: r.id };
+    if (amount != null) body.amount = amount;
+    const res = await post("/invoice/verify", body);
+    if (res.status !== 200) return say(failText(res), "bad");
+    const v = res.body;
+    document.title = t.invTitle;
+    const parts = [card(invoiceView(t, v))];
+    if (v.number) {
+      const facts = el("dl", { class: "facts" },
+        el("dt", {}, t.invNumber), el("dd", {}, v.number), el("dt", {}, t.invDay), el("dd", {}, v.day || ""),
+        el("dt", {}, t.invBuyer), el("dd", {}, v.buyer || "–"), el("dt", {}, t.invTaxable), el("dd", {}, rupees(v.taxable)),
+        el("dt", {}, t.invTax({ rate: v.rate || 0 })), el("dd", {}, rupees(v.tax)),
+        ...(v.roundOff ? [el("dt", {}, t.invRoundOff), el("dd", {}, rupees(v.roundOff))] : []),
+        el("dt", {}, t.invTotal), el("dd", { class: "big" }, rupees(v.total)));
+      parts.push(facts);
+      if ((v.lines || []).length) parts.push(el("h3", {}, t.invLines), el("ul", {}, ...(v.lines || []).map((l) => el("li", {}, `${t.lineKinds[l.kind] || l.kind}: ${rupees(l.amount)}`))));
+      if ((v.trips || []).length) parts.push(el("h3", {}, t.invTrips), el("ul", {}, ...(v.trips || []).map((x) => el("li", {}, t.invTripLine({ ref: x.ref || "", start: x.start ? clock(x.start) : "", end: x.end ? clock(x.end) : "", km: x.km || 0, src: x.kmFrom === "odometer" ? t.invOdo : t.invGps })))));
+      parts.push(el("p", { class: v.chain === "ok" ? "small good" : "small bad" }, v.chain === "ok" ? t.invChainOk : t.invChainBroken));
+      const sig = await checkSignature(v);
+      if (sig != null) parts.push(el("p", { class: sig ? "small good" : "small bad" }, sig ? t.invSigOk : t.invSigBad));
+      const input = el("input", { id: "amount", inputmode: "decimal", "aria-label": t.invAmountAsk, placeholder: "0" });
+      parts.push(el("form", { class: "row", onsubmit: (e) => { e.preventDefault(); const a = Number(String(input.value).replace(/[,₹\s]/g, "")); if (a > 0 && isFinite(a)) invoice(r, a); } }, el("label", { for: "amount" }, t.invAmountAsk), input, el("button", { type: "submit" }, t.invAmountCheck)));
+    }
+    parts.push(el("p", { class: "small" }, t.invPrivacy));
+    out.replaceChildren(...parts);
+  }
+
+  async function cab(r) {
+    say(t.loading);
+    const res = await post("/cab/check", { sticker: r.sticker, keys: readKeys(localStorage) });
+    if (res.status !== 200) return say(failText(res), "bad");
+    const v = res.body;
+    document.title = t.cabTitle;
+    const paint = (verdict, m) => {
+      const view = cabView(t, v, verdict, m);
+      const parts = [card(view)];
+      if (verdict === "green" && v.licenceSeen) parts.push(el("p", { class: "small" }, t.cabLicence({ day: v.licenceSeen })));
+      const links = el("div", { class: "links" });
+      if (v.office) links.append(el("a", { href: `tel:${String(v.office).replace(/[^0-9+]/g, "")}`, class: "btn" }, t.cabCallOffice));
+      if (view.alarm && navigator.share) links.append(el("button", { type: "button", onclick: () => navigator.share({ text: t.cabTellText({ plate: v.plate || "", time: clock(Date.now()) }) }).catch(() => {}) }, t.cabTellFamily));
+      if (links.childElementCount) parts.push(links);
+      if (v.state === "check_distance" && verdict === "amber" && navigator.geolocation) parts.push(el("button", { type: "button", onclick: locate }, t.cabAllow), el("p", { class: "small" }, t.cabLocNote));
+      out.replaceChildren(...parts);
+    };
+    const locate = () => navigator.geolocation.getCurrentPosition(
+      (pos) => { const m = metres(pos.coords.latitude, pos.coords.longitude, v.point.lat, v.point.lng); paint(cabVerdict(v.state, m, true, v.near || NEAR_METRES), m); },
+      () => paint("amber", 0), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+    if (v.state === "check_distance" && v.point) { paint("amber", 0); if (navigator.permissions) { navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(); }).catch(() => {}); } }
+    else paint(cabVerdict(v.state, 0, false), 0);
+  }
+
+  async function checkin(r, pax) {
+    say(t.loading);
+    const body = { tour: r.tour, code: r.code };
+    if (pax) body.pax = pax.id;
+    const res = await post("/tour/checkin", body);
+    if (res.status === 410) return say(t.kOver, "warn");
+    if (res.status === 401) return say(t.kBad, "bad");
+    if (res.status === 404) return say(t.kNotOnList, "warn");
+    if (res.status !== 200) return say(failText(res), "bad");
+    const v = res.body;
+    document.title = t.kTitle;
+    const parts = [];
+    if (pax) parts.push(card({ tone: "good", title: t.kTitle, body: t.kDone({ name: pax.name }) }));
+    else parts.push(card({ tone: "quiet", title: t.kTitle, body: t.kPick }));
+    if (v.halt && v.halt.place) parts.push(el("p", { class: "small" }, t.kAt({ place: v.halt.place })));
+    parts.push(el("p", { class: "small" }, t.kCount({ back: v.back || 0, total: v.total || 0 })));
+    if (!pax) parts.push(el("div", { class: "names" }, ...(v.pax || []).map((p) => el("button", { type: "button", class: p.back ? "name done" : "name", "aria-pressed": p.back ? "true" : "false", onclick: () => checkin(r, p) }, p.back ? `✓ ${p.name}` : p.name))));
+    out.replaceChildren(...parts);
+  }
+
+  async function quote(r) {
+    say(t.loading);
+    const res = await post("/quote/read", { key: r.key });
+    if (res.status !== 200) return say(failText(res), "bad");
+    const v = res.body;
+    document.title = `${t.qTitle} ${v.number || ""}`;
+    const parts = [el("section", { class: "card quiet" }, el("h2", {}, `${v.agency || ""} · ${t.qTitle} ${v.number || ""}`), el("p", {}, t.qFor({ name: v.customer || "" })), el("p", {}, t.qFrom({ from: v.from || "", to: v.to || "" })), el("p", {}, t.qDays({ days: v.days || 1, pax: v.pax || 0 })), el("p", { class: "small" }, t.qVersion({ v: v.version || 1 })))];
+    if ((v.lines || []).length) parts.push(el("ul", {}, ...v.lines.map((l) => el("li", {}, `${t.lineKinds[l.kind] || l.kind}: ${rupeesPlain(l.amount)}`))));
+    if (v.total != null) parts.push(el("p", { class: "big" }, `${t.qTotal}: ${rupeesPlain(v.total)}`));
+    if (v.gstRate) parts.push(el("p", { class: "small" }, t.qGst({ rate: v.gstRate, tax: rupeesPlain(v.tax) })));
+    if (v.state === "expired") parts.push(card({ tone: "warn", title: t.qTitle, body: t.qExpired }));
+    else if (v.state === "booked") parts.push(card({ tone: "good", title: t.qTitle, body: t.qBooked }));
+    else if (v.state === "closed") parts.push(card({ tone: "quiet", title: t.qTitle, body: t.qClosed }));
+    else if (v.validUntil) parts.push(el("p", { class: "small" }, t.qValid({ day: dayOf(v.validUntil) })));
+    if (v.terms) parts.push(el("h3", {}, t.qTerms), el("p", { class: "small pre" }, v.terms));
+    if (v.phone && v.state === "open") parts.push(el("div", { class: "links" }, el("a", { class: "btn", href: `tel:${String(v.phone).replace(/[^0-9+]/g, "")}` }, t.qCall)));
+    out.replaceChildren(...parts);
+  }
+
+  function deviceId() {
+    try {
+      let d = localStorage.getItem("hushmile-rate-device");
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(d || "")) {
+        const b = crypto.getRandomValues(new Uint8Array(18));
+        d = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        localStorage.setItem("hushmile-rate-device", d);
+      }
+      return d;
+    } catch { return "web-" + Math.random().toString(36).slice(2).padEnd(16, "0"); }
+  }
+
+  async function rate(r) {
+    say(t.loading);
+    const device = deviceId();
+    const res = await post("/rate/read", { key: r.key, device });
+    if (res.status !== 200) return say(failText(res), "bad");
+    const v = res.body;
+    document.title = t.rTitle;
+    if (v.state === "not_yet") return say(t.rNotYet, "quiet");
+    if (v.state === "closed" && !v.mine) return say(t.rClosed, "quiet");
+    const mine = v.mine || {};
+    const pick = { driver: mine.driverStars || 0, trip: mine.tripStars || 0, reasons: new Set(mine.reasons || []) };
+    const stars = (key, label) => el("fieldset", { class: "stars" }, el("legend", {}, label), ...[1, 2, 3, 4, 5].map((n) => el("button", { type: "button", class: n <= pick[key] ? "star on" : "star", "aria-label": t.stars({ n }), "aria-pressed": n === pick[key] ? "true" : "false", onclick: () => { pick[key] = n; paint(); } }, n <= pick[key] ? "★" : "☆")));
+    const comment = el("textarea", { maxlength: "300", rows: "3", "aria-label": t.rComment });
+    comment.value = mine.comment || "";
+    const note = el("p", { class: "small" });
+    const paint = () => {
+      const canEdit = v.state === "open" && (!v.mine || v.canEdit);
+      const parts = [el("h2", {}, t.rTitle), stars("driver", t.rDriver({ name: v.driver || "" })), stars("trip", t.rTrip),
+        el("fieldset", { class: "chips" }, el("legend", {}, t.rReasons), ...(v.reasons || []).map((k) => el("button", { type: "button", class: pick.reasons.has(k) ? "chip on" : "chip", "aria-pressed": pick.reasons.has(k) ? "true" : "false", onclick: () => { pick.reasons.has(k) ? pick.reasons.delete(k) : pick.reasons.add(k); paint(); } }, t.reasons[k] || k))),
+        el("label", {}, t.rComment), comment, note];
+      if (canEdit) parts.push(el("button", { type: "button", onclick: send }, t.rSend));
+      else if (v.mine) note.textContent = t.rLocked;
+      if (v.editUntil && canEdit && v.mine) parts.push(el("p", { class: "small" }, t.rEdit({ time: clock(v.editUntil) })));
+      out.replaceChildren(...parts);
+    };
+    const send = async () => {
+      if (!pick.driver || !pick.trip) { note.textContent = t.rNeedStars; return; }
+      const res2 = await post("/rate", { key: r.key, device, driverStars: pick.driver, tripStars: pick.trip, reasons: [...pick.reasons], comment: comment.value.trim().slice(0, 300) });
+      if (res2.status === 200) { v.mine = { driverStars: pick.driver, tripStars: pick.trip }; v.canEdit = true; v.editUntil = res2.body.editUntil; paint(); note.textContent = t.rSaved; return; }
+      note.textContent = res2.body.error === "rating_locked" ? t.rLocked : res2.body.error === "rating_closed" ? t.rClosed : failText(res2);
+    };
+    paint();
+  }
+
+  function run() {
+    $("title").textContent = t.title;
+    $("back").textContent = t.back;
+    const r = route(location.hash);
+    if (!r) return say(t.badLink, "bad");
+    if (r.kind === "invoice") return invoice(r);
+    if (r.kind === "cab") return cab(r);
+    if (r.kind === "checkin") return checkin(r);
+    if (r.kind === "quote") return quote(r);
+    return rate(r);
+  }
+  langPicker();
+  run();
+  addEventListener("hashchange", run);
+}

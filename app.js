@@ -1,6 +1,8 @@
 import { createMap } from "./map-view.js";
 import { mapConfig } from "./map-config.js";
 import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
+import { checkHash, rememberKey } from "./passkeys.js";
+import { CHECK_STRINGS } from "./check-i18n.js";
 import { LANGUAGE_INFO } from "./i18n.js";
 
 const bands = { calm: "toneCalm", checkin: "toneCheckin", help: "toneHelp", quiet: "toneQuiet" };
@@ -300,6 +302,11 @@ function paintDrop() {
   $("drop-code").textContent = card.code;
   $("drop-code").hidden = !card.code;
   $("drop-body").textContent = card.body;
+  // 1.1.3: once the trip is over, the passenger may rate it (agency only).
+  const rate = $("drop-rate");
+  rate.hidden = !(dropKey && lastDrop && lastDrop.state === "verified");
+  rate.href = `./check.html#r${dropKey || ""}`;
+  rate.textContent = (CHECK_STRINGS[language()] || CHECK_STRINGS.en).rTitle;
 }
 async function refreshDrop() {
   if (!dropKey) return;
@@ -311,6 +318,7 @@ async function refreshDrop() {
 function startDrop(key) {
   clearInterval(dropTimer);
   dropKey = key || null;
+  if (dropKey) { try { rememberKey(localStorage, dropKey); } catch {} }
   lastDrop = null;
   paintDrop();
   if (!dropKey) return;
@@ -335,6 +343,8 @@ function startDropOnly(drop) {
 }
 
 function start(input) {
+  const check = checkHash(input);
+  if (check) { location.replace(`./check.html#${check}`); return; }
   const { code: shown, key, drop } = readInput(input);
   if (!shown && drop) return startDropOnly(drop);
   if (bareCode(shown).length !== 8) return;
