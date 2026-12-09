@@ -1,6 +1,6 @@
 import { createMap } from "./map-view.js";
 import { mapConfig } from "./map-config.js";
-import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
+import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, openDropFile, tripCard, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
 import { checkHash, rememberKey } from "./passkeys.js";
 import { CHECK_STRINGS } from "./check-i18n.js";
 import { LANGUAGE_INFO } from "./i18n.js";
@@ -307,6 +307,53 @@ function paintDrop() {
   rate.hidden = !(dropKey && lastDrop && lastDrop.state === "verified");
   rate.href = `./check.html#r${dropKey || ""}`;
   rate.textContent = (CHECK_STRINGS[language()] || CHECK_STRINGS.en).rTitle;
+  paintTrip();
+}
+// API 1.6.3: what the office shared for the trip (documents, pickups, photo).
+function paintTrip() {
+  const card = tripCard(lastDrop);
+  $("trip").hidden = !card;
+  if (!card) return;
+  const img = $("trip-photo");
+  img.hidden = !card.photo;
+  if (card.photo && img.getAttribute("src") !== card.photo.url) {
+    img.src = card.photo.url;
+    img.alt = card.photo.alt;
+  }
+  $("trip-pickups").hidden = !card.pickups;
+  $("trip-pickups").textContent = card.pickups;
+  $("trip-files-title").hidden = !card.files.length;
+  $("trip-files-title").textContent = card.filesTitle;
+  $("trip-files-hint").hidden = !card.files.length;
+  $("trip-files-hint").textContent = card.filesHint;
+  const list = $("trip-files");
+  list.replaceChildren(...card.files.map((f) => {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = f.title;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = f.open;
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      const url = await openDropFile(dropKey, f.id);
+      btn.disabled = false;
+      $("trip-note").hidden = !!url;
+      $("trip-note").textContent = url ? "" : t.webTfFail();
+      if (!url) return;
+      // A real link the person can tap again while it is valid (a few minutes).
+      const a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.className = "drop-rate";
+      a.textContent = f.open;
+      btn.replaceWith(a);
+      a.click();
+    });
+    li.append(name, " ", btn);
+    return li;
+  }));
 }
 async function refreshDrop() {
   if (!dropKey) return;
