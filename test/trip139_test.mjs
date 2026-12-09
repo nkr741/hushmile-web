@@ -3,7 +3,7 @@
 // pickup progress and the vehicle's cover photo. Titles and counts only.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DROP_FILE_API, openDropFile, readDrop, setLanguage, tripCard, tripExtras } from "../hushmile-viewer.js";
+import { DROP_FILE_API, openDropFile, photoKey, readDrop, setLanguage, tripCard, tripExtras } from "../hushmile-viewer.js";
 
 const KEY = "0123456789abcdef0123456789abcdef";
 const FILE = "f8173e56b556dbfd23fa04cd571d27e5";
@@ -37,12 +37,14 @@ test("the card in five languages, and hidden when nothing is shared", () => {
   assert.equal(card.filesTitle, "Travel documents");
   assert.equal(card.files[0].title, "Train tickets");
   assert.equal(card.photo.alt, "Photo of your vehicle");
+  assert.equal(card.photo.title, "Your vehicle");
   assert.equal(tripCard({ state: "open", code: "1234" }), null);
   for (const l of ["hi", "te", "ta", "kn"]) {
     setLanguage(l);
     const c = tripCard({ state: "open", ...tripExtras(VIEW) });
     assert.ok(c.pickups.includes("1") && c.pickups.includes("3") && !c.pickups.includes("pickups done"), l);
     assert.notEqual(c.filesTitle, "Travel documents", l);
+    assert.ok(c.photo.title && c.photo.title !== "Your vehicle", l);
   }
   setLanguage("en");
 });
@@ -61,4 +63,29 @@ test("a document opens by a short link asked for in a POST body", async () => {
   assert.equal(await openDropFile("bad", FILE, fake), null);
   assert.equal(await openDropFile(KEY, FILE, async () => ({ ok: false })), null);
   assert.equal(await openDropFile(KEY, FILE, async () => ({ ok: true, json: async () => ({ url: "https://evil.example" }) })), null);
+});
+
+test("after the drop-off the card keeps documents and photo but not pickup progress", () => {
+  setLanguage("en");
+  for (const state of ["verified", "closed"]) {
+    const c = tripCard({ state, ...tripExtras(VIEW) });
+    assert.equal(c.pickups, "", state);
+    assert.equal(c.files.length, 1, state);
+    assert.ok(c.photo, state);
+  }
+});
+
+test("a re-signed link to the same photo is the same photo", () => {
+  assert.equal(photoKey("https://api.hushmile.com/v1/blob?k=v&e=1&m=j&s=11"), photoKey("https://api.hushmile.com/v1/blob?k=v&e=2&m=j&s=22"));
+  assert.notEqual(photoKey("https://api.hushmile.com/v1/blob?k=v&e=1&m=j&s=11"), photoKey("https://api.hushmile.com/v1/blob?k=w&e=1&m=j&s=11"));
+  assert.equal(photoKey(null), "");
+});
+
+test("the privacy policy says what the trip card shows and for how long", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../privacy.html", import.meta.url), "utf8");
+  const li = page.match(/<li id="trip-documents">([\s\S]*?)<\/li>/);
+  assert.ok(li, "privacy section for travel documents and vehicle photos");
+  for (const must of ["2 days after it ends", "a few minutes", "never opens the camera", "removes the location", "off unless it does", "no driver or passenger names or phone numbers"]) assert.ok(li[1].includes(must), must);
+  assert.ok(!/\blive\b|real[- ]?time/i.test(li[1]));
 });

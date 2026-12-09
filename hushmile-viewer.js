@@ -213,12 +213,20 @@ export function tripExtras(body) {
 export function tripCard(drop) {
   if (!drop || (!drop.files && !drop.pickups && !drop.photo)) return null;
   return {
-    pickups: drop.pickups ? t.webMpkProgress({ done: drop.pickups.done, total: drop.pickups.total }) : "",
+    // Pickup progress only while the trip is running; after the drop-off it
+    // would read as stale ("2 of 3 pickups done" on a finished trip).
+    pickups: drop.pickups && drop.state === "open" ? t.webMpkProgress({ done: drop.pickups.done, total: drop.pickups.total }) : "",
     photo: drop.photo ? { url: drop.photo.url, alt: t.webVphAlt(), title: t.webVphTitle() } : null,
     filesTitle: drop.files ? t.webTfTitle() : "",
     filesHint: drop.files ? t.webTfHint() : "",
     files: (drop.files || []).map((f) => ({ id: f.id, title: f.title, open: t.webTfOpen() })),
   };
+}
+
+/** The blob a signed photo link points at (its k), so a fresh signature for
+ * the same photo does not download it again on every poll. */
+export function photoKey(url) {
+  try { return new URL(String(url)).searchParams.get("k") || String(url); } catch { return String(url || ""); }
 }
 
 /** A short link to one shared document (POST body, never a URL); null on failure. */
