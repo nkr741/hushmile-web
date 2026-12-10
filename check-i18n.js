@@ -109,3 +109,13 @@ const CAB114 = {
   kn: { cabNowTrip: (a) => `ಈಗ ಪ್ರಯಾಣದಲ್ಲಿದೆ. ಚಾಲಕ: ${a.driver}`, cabNowPickup: (a) => `ಪಿಕಪ್‌ಗೆ ಹೋಗುತ್ತಿದೆ. ಚಾಲಕ: ${a.driver}`, cabNowIdle: "ಈಗ ಯಾವ ಪ್ರಯಾಣದಲ್ಲೂ ಇಲ್ಲ", cabFamMatch: "ಇದು ನಿಮ್ಮ ಕುಟುಂಬದ ಪ್ರಯಾಣದ ಕ್ಯಾಬ್", cabFamMatchBody: (a) => `ಈ ಫೋನ್‌ನ ಪ್ರಯಾಣ ಲಿಂಕ್‌ಗೆ ಬುಕ್ ಆಗಿರುವ ವಾಹನ ${a.plate}.`, cabFamOther: "ಇದು ನಿಮ್ಮ ಕುಟುಂಬದ ಪ್ರಯಾಣದ ಕ್ಯಾಬ್ ಅಲ್ಲ", cabFamOtherBody: (a) => `ಈ ಫೋನ್‌ನ ಪ್ರಯಾಣ ಲಿಂಕ್ ${a.booked} ನಲ್ಲಿ ಬುಕ್ ಆಗಿದೆ, ${a.plate} ನಲ್ಲಿ ಅಲ್ಲ. ಹತ್ತಬೇಡಿ. ಏಜೆನ್ಸಿಗೆ ಕರೆ ಮಾಡಿ.` },
 };
 for (const l of Object.keys(CAB114)) Object.assign(CHECK_STRINGS[l], CAB114[l]);
+
+// 1.1.4 halt check from the driver's phone: the code expires after the halt.
+const HALT114 = {
+  en: { kOver: "This halt check is over. Ask your driver or guide to show the new QR." },
+  hi: { kOver: "यह हॉल्ट जांच ख़त्म हो गई। ड्राइवर या गाइड से नया QR दिखाने को कहें।" },
+  te: { kOver: "ఈ హాల్ట్ చెక్ ముగిసింది. కొత్త QR చూపించమని డ్రైవర్ లేదా గైడ్‌ను అడగండి." },
+  ta: { kOver: "இந்த நிறுத்தச் சரிபார்ப்பு முடிந்தது. புதிய QR-ஐக் காட்ட ஓட்டுநரிடம் அல்லது வழிகாட்டியிடம் கேளுங்கள்." },
+  kn: { kOver: "ಈ ನಿಲುಗಡೆ ಪರಿಶೀಲನೆ ಮುಗಿದಿದೆ. ಹೊಸ QR ತೋರಿಸಲು ಚಾಲಕ ಅಥವಾ ಗೈಡ್ ಅನ್ನು ಕೇಳಿ." },
+};
+for (const l of Object.keys(HALT114)) Object.assign(CHECK_STRINGS[l], HALT114[l]);

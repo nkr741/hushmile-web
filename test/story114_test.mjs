@@ -113,3 +113,11 @@ test("story 4: family links are kept in this browser only, newest first, at most
   const keys = readFamilyKeys(store);
   assert.equal(keys.length, 5); assert.equal(keys[0], "6".repeat(32));
 });
+
+// ---- Story 5: halt check (the passengers' page is check.html#k...)
+test("story 5: the halt QR opens the name list; an expired code says so in every language", () => {
+  const HEX = "a".repeat(32);
+  assert.deepEqual(route(`#k${HEX}.${STK}`), { kind: "checkin", tour: HEX, code: STK });
+  for (const l of CHECK_LANGS) assert.ok(CHECK_STRINGS[l].kOver.length > 10, l);
+  assert.match(CHECK_STRINGS.en.kOver, /driver or guide/);
+});
