@@ -18,6 +18,7 @@
     h1 { font-size: 24px; margin: 0; } h2 { font-size: 19px; margin-top: 28px; }
     p, li { color: var(--muted); } a { color: var(--link); }
     .scroll { overflow-x: auto; }
+    code { overflow-wrap: anywhere; }
     .scroll:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
     table { border-collapse: collapse; width: 100%; font-size: 14px; }
     th, td { border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); padding: 6px 8px; text-align: left; vertical-align: top; color: var(--muted); }
@@ -164,6 +165,7 @@
 
   <h2 id="retention">How long travel desk records are kept</h2>
   <p>This is the same schedule the app shows (Travel desk, <em>Privacy and data</em>) and the server publishes at <code>https://api.hushmile.com/v1/retention</code>. Records are removed automatically when their time ends; deleting a booking or the company removes its records at once.</p>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="retention">
   <table>
     <tr><th>What</th><th>Kept</th></tr>
     <tr><td>Bookings and everything recorded on a trip (route points, messages, alerts, expenses, checks, receipts, passenger lists, consent records) and short-lived 1.6.1 desk records</td><td>30 days</td></tr>
@@ -180,6 +182,7 @@
     <tr><td>Hushmile&#x27;s own subscription invoices and payments, kept as tax records</td><td>as tax records</td></tr>
     <tr><td>Plans, settings and Hushmile staff sign-ins; no traveller data</td><td>while in use</td></tr>
   </table>
+  </div>
   <p id="removal-requests"><strong>Removing a person's details.</strong> When someone asks a travel company to remove them, the office records the request in the app. Their name and phone number are removed at once from that company's bookings, passenger lists, travellers, quotes and messages; trips and money totals stay. Only a one-way hash and the last 4 digits of the number are kept, for 3 years, as proof that the request was handled. The office can also export its consent records as a spreadsheet with phone numbers shortened to the last 4 digits.</p>
 
   <h2 id="delete-account">Delete a travel desk account or your data</h2>

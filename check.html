@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.hushmile.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Hushmile check</title>
   <style>
-    :root { --bg:#f5f7fb; --card:#fff; --fg:#14213d; --muted:#5b6475; --line:#d9dee8; --blue:#2d69fc; --good:#1a7f4b; --warn:#a15c00; --bad:#b42318; color-scheme: light dark; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#0f1420; --card:#182033; --fg:#e8ecf4; --muted:#a8b1c2; --line:#2b3550; } }
+    :root { --bg:#f5f7fb; --card:#fff; --fg:#14213d; --muted:#5b6475; --line:#d9dee8; --blue:#2d69fc; --good:#1a7f4b; --warn:#a15c00; --bad:#b42318; --link:#1f5ae0; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0f1420; --card:#182033; --fg:#e8ecf4; --muted:#a8b1c2; --line:#2b3550; --link:#8fb0ff; --good:#4cc38a; --warn:#f0a43a; --bad:#ff8a7a; } }
     * { box-sizing: border-box; } body { margin:0; background:var(--bg); color:var(--fg); font: 17px/1.45 system-ui, -apple-system, "Noto Sans", sans-serif; overflow-wrap: anywhere; }
     main { max-width: 640px; margin: 0 auto; padding: 16px; }
     header { display:flex; align-items:center; gap:10px; flex-wrap: wrap; } header h1 { font-size: 1.2rem; margin:0; flex:1; }
@@ -21,7 +21,7 @@
     .card.good { border-color: var(--good); } .card.good h2 { color: var(--good); }
     .card.warn { border-color: var(--warn); } .card.warn h2 { color: var(--warn); }
     .card.bad { border-color: var(--bad); } .card.bad h2 { color: var(--bad); }
-    .card.alarm { background: var(--bad); color: #fff; border-color: #7a140c; } .card.alarm h2 { color:#fff; font-size: 1.6rem; }
+    .card.alarm { background: #b42318; color: #fff; border-color: #7a140c; } .card.alarm h2 { color:#fff; font-size: 1.6rem; }
     .facts { display:grid; grid-template-columns: max-content 1fr; gap: 4px 14px; } .facts dt { color: var(--muted); } .facts dd { margin:0; font-weight:600; }
     .big { font-size: 1.3rem; font-weight: 800; } .small { color: var(--muted); font-size: .92rem; } .small.good { color: var(--good); } .small.bad { color: var(--bad); } .pre { white-space: pre-wrap; }
     .row { display:flex; flex-wrap: wrap; gap: 8px; align-items:center; margin-top: 12px; } .row label { flex-basis: 100%; }
@@ -32,7 +32,7 @@
     .star { background: transparent; color: #e3a008; font-size: 2rem; min-width: 52px; padding: 0; } .chips { display:flex; flex-wrap: wrap; gap: 6px; }
     .chip { background: var(--card); color: var(--fg); border: 1px solid var(--line); min-height: 44px; font-weight: 600; } .chip.on { background: var(--blue); color: #fff; border-color: var(--blue); }
     textarea { width: 100%; } h3 { margin: 16px 0 4px; font-size: 1.05rem; } ul { padding-left: 1.2em; margin: 4px 0; }
-    footer { margin-top: 24px; } footer a { color: var(--blue); }
+    footer { margin-top: 24px; } footer a { color: var(--link); }
   </style>
 </head>
 <body>

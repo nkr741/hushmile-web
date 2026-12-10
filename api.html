@@ -39,7 +39,7 @@
     <tr><td><code>POST /desk/import/preview</code></td><td>Check a CSV list (<code>{"csv": "…"}</code>, columns vehicle, from, to, depart, and optional purpose, driver, ref) before adding it.</td></tr>
     <tr><td><code>POST /desk/import</code></td><td>Add 1–40 checked rows: <code>{"rows":[{"clientKey", "vehicle", "from", "to", "departBy", …}]}</code>. A repeated <code>clientKey</code> is not added twice.</td></tr>
   </table>
-  <pre>curl -s https://api.hushmile.com/v1/desk/bookings \
+  <pre tabindex="0" aria-label="Example request">curl -s https://api.hushmile.com/v1/desk/bookings \
   -H "X-Hushmile-Desk-Key: $KEY" -H "Content-Type: application/json" \
   -d '{"vehicle":"&lt;registration number&gt;","from":"&lt;pickup place&gt;","to":"&lt;drop place&gt;","departBy":&lt;epoch ms&gt;,"ref":"&lt;your booking ref&gt;"}'</pre>
   <p>Answers: <code>200</code> done; <code>400</code> a field is wrong (the body says which); <code>401</code> the key is wrong or stopped; <code>403</code> a key cannot do that; <code>409 duplicate</code> that <code>ref</code> is already a booking; <code>429 plan</code> today's booking safety limit is reached (contact Ryvan if you need more). There are no webhooks yet: read the list again to see changes.</p>
