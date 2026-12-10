@@ -162,6 +162,10 @@ test("privacy: halt check is a headcount; names go with the trip; the QR only if
   assert.match(li, /expected and counted numbers and the time/);
   assert.match(li, /Passenger names and the halt records are deleted with the trip/);
   assert.match(li, /Only if the travel company turns it on/);
+  // No other line on the page says names are kept longer than the trip.
+  const group = html.slice(html.indexOf("<strong>Group headcount</strong>"), html.indexOf("</li>", html.indexOf("<strong>Group headcount</strong>")));
+  assert.match(group, /Deleted with the trip/);
+  assert.doesNotMatch(group, /Kept with the booking/);
 });
 
 test("te/ta/kn: the day-period word, so a suffix never glues to am/pm", async () => {
