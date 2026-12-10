@@ -3,7 +3,7 @@
 // the routes to the duty slip signing page (#s<key>) and the client statement
 // page (#c<key>). Families never sign in: the pass key in the link is all the
 // server sees, always in a POST body, never in a URL.
-import { PRIMARY_RELAY, dayAndClock, clock, language } from "./hushmile-viewer.js";
+import { PRIMARY_RELAY, clock, language, t } from "./hushmile-viewer.js";
 import { words114 } from "./words114.js";
 
 export const PASS_API = `${PRIMARY_RELAY}/v1/family/pass`;
@@ -86,12 +86,32 @@ export async function readPass(key, fetchFn = globalThis.fetch) {
   }
 }
 
+// One date style everywhere, as in the app (lib/fmt114.dart, Naveen's
+// review of build 142): "11 Jan 2027" for a day, "11 Jan 2027, 12:30 pm" for
+// a moment, month names in the reader's language, a 12-hour clock, and
+// no-break spaces so a date never wraps.
+const NBSP = "\u00A0";
+
+/** "11 Jan 2027" from "2027-01-11" (anything else comes back as it was). */
+export function dayText(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || "").trim());
+  if (!m || +m[2] < 1 || +m[2] > 12) return ymd || "";
+  return `${+m[3]}${NBSP}${t.monthsShort().split(" ")[+m[2] - 1]}${NBSP}${m[1]}`;
+}
+
+/** "11 Jan 2027, 12:30 pm" for a moment (milliseconds). */
+export function whenText(ms) {
+  const d = new Date(ms);
+  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${dayText(ymd)}, ${clock(ms).replace(" ", NBSP)}`;
+}
+
 /** The line under the journey: until when the link works, or that it stopped. */
 export function passLine(pass, now = Date.now()) {
   if (!pass) return "";
   if (pass.state === "off") return w("passOff");
   if (pass.state === "expired" || (pass.expiresAt && pass.expiresAt <= now)) return w("passEnded");
-  if (pass.state === "active" && pass.expiresAt) return w("passUntil", { at: dayAndClock(pass.expiresAt, now) });
+  if (pass.state === "active" && pass.expiresAt) return w("passUntil", { at: whenText(pass.expiresAt) });
   return "";
 }
 
@@ -250,7 +270,7 @@ export async function signSlip(key, name, packed, fetchFn = globalThis.fetch) {
 export function slipRows(slip) {
   const s = slip || {};
   const rows = [
-    [w("slipDay"), s.day],
+    [w("slipDay"), dayText(s.day)],
     [w("slipRoute"), [s.from, s.to].filter(Boolean).join(" → ")],
     [w("slipVehicle"), s.vehicle],
     [w("slipDriver"), s.driver],

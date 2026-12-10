@@ -3,9 +3,9 @@
 // canvas. Only the pen strokes (0..1000 box) and the name are sent: no
 // camera, no photo, no sign-in. The key stays in the fragment and goes to the
 // server only in a POST body.
-import { LANGUAGES, pickLanguage, setLanguage, t, language, dayAndClock } from "./hushmile-viewer.js";
+import { LANGUAGES, pickLanguage, setLanguage, t, language } from "./hushmile-viewer.js";
 import { LANGUAGE_INFO } from "./i18n.js";
-import { pageKey, packStrokes, readSlip, readyToSign, signSlip, slipRows, w } from "./gaps114.js";
+import { pageKey, packStrokes, readSlip, readyToSign, signSlip, slipRows, w, whenText } from "./gaps114.js";
 
 const $ = (id) => document.getElementById(id);
 const key = pageKey(location.hash, "s");
@@ -43,7 +43,7 @@ function paint() {
   const signed = !!slip && slip.state === "signed";
   $("done").hidden = !signed;
   if (signed) {
-    $("signed").textContent = w("slipSigned", { name: slip.signer || "", at: slip.signedAt ? dayAndClock(slip.signedAt) : "" });
+    $("signed").textContent = w("slipSigned", { name: slip.signer || "", at: slip.signedAt ? whenText(slip.signedAt) : "" });
   }
 }
 

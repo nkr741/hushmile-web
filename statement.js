@@ -3,7 +3,7 @@
 // statement the travel office shared, until it expires or is turned off.
 import { LANGUAGES, pickLanguage, setLanguage, t, language } from "./hushmile-viewer.js";
 import { LANGUAGE_INFO } from "./i18n.js";
-import { pageKey, readStatement, rupees, statementPdf, w } from "./gaps114.js";
+import { dayText, pageKey, readStatement, rupees, statementPdf, w } from "./gaps114.js";
 
 const $ = (id) => document.getElementById(id);
 const key = pageKey(location.hash, "c");
@@ -32,16 +32,16 @@ function paint() {
   if (!st) return;
   $("agency").textContent = st.agency || "";
   $("customer").textContent = [st.customer && st.customer.name, st.customer && st.customer.gstin].filter(Boolean).join(" · ");
-  $("period").textContent = w("stPeriod", { from: st.from || "", to: st.to || "" });
+  $("period").textContent = w("stPeriod", { from: dayText(st.from), to: dayText(st.to) });
   const sums = [[w("stOpening"), st.opening], [w("stBilled"), st.debits], [w("stPaid"), st.credits], [w("stBalance"), st.closing]];
   $("sums").replaceChildren(...sums.flatMap(([l, v]) => [Object.assign(document.createElement("dt"), { textContent: l }), Object.assign(document.createElement("dd"), { textContent: rupees(v), className: l === w("stBalance") ? "total" : "" })]));
   $("pdf").textContent = w("stPdf");
   $("inv-title").textContent = w("stInvoices");
   $("inv-list").replaceChildren(...(st.invoices || []).slice(0, 200).map((v) => {
-    const right = [rupees(v.total), v.owed > 0 ? w("stOwed", { amount: rupees(v.owed) }) : "", v.dueDay ? (v.overdue && v.owed > 0 ? `${w("stOverdue")} · ${w("stDue", { day: v.dueDay })}` : w("stDue", { day: v.dueDay })) : ""].filter(Boolean).join(" · ");
-    return li(`${v.number || ""} · ${v.day || ""}`, right, v.overdue && v.owed > 0 ? "late" : "");
+    const right = [rupees(v.total), v.owed > 0 ? w("stOwed", { amount: rupees(v.owed) }) : "", v.dueDay ? (v.overdue && v.owed > 0 ? `${w("stOverdue")} · ${w("stDue", { day: dayText(v.dueDay) })}` : w("stDue", { day: dayText(v.dueDay) })) : ""].filter(Boolean).join(" · ");
+    return li(`${v.number || ""} · ${dayText(v.day)}`, right, v.overdue && v.owed > 0 ? "late" : "");
   }));
-  $("row-list").replaceChildren(...(st.rows || []).slice(0, 500).map((r) => li(`${r.day || ""} · ${r.text || ""}`, `${r.debit ? `+${rupees(r.debit)}` : ""}${r.credit ? `−${rupees(r.credit)}` : ""} · ${rupees(r.balance)}`)));
+  $("row-list").replaceChildren(...(st.rows || []).slice(0, 500).map((r) => li(`${dayText(r.day)} · ${r.text || ""}`, `${r.debit ? `+${rupees(r.debit)}` : ""}${r.credit ? `−${rupees(r.credit)}` : ""} · ${rupees(r.balance)}`)));
 }
 
 function fillLanguages() {

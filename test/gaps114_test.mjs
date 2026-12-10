@@ -82,7 +82,7 @@ test("the pass is read with a POST body, never in a URL; states are checked", as
 
 test("the link says until when it works, or that it stopped", () => {
   setLanguage("en");
-  assert.match(G.passLine({ state: "active", expiresAt: NOW + 2 * 3600000 }, NOW), /^This link works until .*11:00 pm/i);
+  assert.match(G.passLine({ state: "active", expiresAt: NOW + 2 * 3600000 }, NOW), /^This link works until 10\u00A0Dec\u00A02026, 11:00\u00A0pm$/i);
   assert.equal(G.passLine({ state: "off" }, NOW), "This link was turned off by the travel office.");
   assert.equal(G.passLine({ state: "expired" }, NOW), "This link has ended.");
   assert.equal(G.passLine({ state: "active", expiresAt: NOW - 1 }, NOW), "This link has ended.");
@@ -187,7 +187,7 @@ test("duty slip: strokes to the 0..1000 box, at least a name and 8 points, error
   assert.equal((await G.readSlip(KEY, fakeFetch({ status: 200, body: { state: "open", slip: { day: "2026-12-01" } } }))).state, "open");
   setLanguage("en");
   const rows = G.slipRows({ day: "2026-12-01", from: "A", to: "B", vehicle: "TS00 XX 0000", driver: "", km: 42.34, hours: 3, charges: [{ kind: "toll", amount: 120 }, { kind: "other", amount: 5 }] });
-  assert.deepEqual(rows, [["Date", "2026-12-01"], ["Route", "A → B"], ["Vehicle", "TS00 XX 0000"], ["Distance (km)", "42.3"], ["Hours", "3"], ["Toll", "₹120"]]);
+  assert.deepEqual(rows, [["Date", "1\u00A0Dec\u00A02026"], ["Route", "A → B"], ["Vehicle", "TS00 XX 0000"], ["Distance (km)", "42.3"], ["Hours", "3"], ["Toll", "₹120"]]);
 });
 
 test("client statement: read with the key in a POST body; off, ended and unknown links say so", async () => {
@@ -253,5 +253,37 @@ test("privacy: family links, browser alerts, night check-in, sharing check, sign
   for (const lang of ["ta", "kn", "te", "hi"]) {
     const start = page.indexOf(`<details lang="${lang}">`);
     assert.ok(page.slice(start, page.indexOf("</details>", start)).includes("data-gaps114"), lang);
+  }
+});
+
+// Naveen's review of build 142: one date style, as in the app.
+test("dates read 11 Jan 2027 and times 12-hour, in every language", () => {
+  for (const l of ["en", "hi", "te", "ta", "kn"]) {
+    setLanguage(l);
+    const d = G.dayText("2027-01-11");
+    assert.match(d, /^11\u00A0\S+\u00A02027$/, l);
+    assert.ok(!d.includes("2027-01"), l);
+    const at = G.whenText(new Date(2027, 0, 11, 12, 30).getTime());
+    assert.match(at, /^11\u00A0\S+\u00A02027, 12:30\u00A0(pm|PM)$/, l);
+  }
+  setLanguage("en");
+  assert.equal(G.dayText("2027-01-11"), "11\u00A0Jan\u00A02027");
+  assert.equal(G.dayText(""), "");
+  assert.equal(G.dayText("soon"), "soon");
+  const st = readFileSync(new URL("statement.js", here), "utf8");
+  assert.ok(!/\$\{v\.day \|\| ""\}|\$\{r\.day \|\| ""\}|day: v\.dueDay \}/.test(st), "statement shows raw ISO days");
+});
+
+test("signatures are dark ink on white, whatever the theme", () => {
+  const css = readFileSync(new URL("page114.css", here), "utf8");
+  assert.match(css, /\.pad \{[^}]*background: #fff;/);
+  const dark = css.match(/@media \(prefers-color-scheme: dark\)[^\n]*/g) || [];
+  for (const block of dark) assert.ok(!block.includes(".pad"), "dark theme must not repaint the pad");
+  const js = readFileSync(new URL("sign.js", here), "utf8");
+  const inks = [...js.matchAll(/strokeStyle = "(#[0-9a-f]{6})"/gi)].map((m) => m[1]);
+  assert.ok(inks.length >= 2);
+  for (const ink of inks) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(ink.slice(i, i + 2), 16));
+    assert.ok(r + g + b < 200, `ink ${ink} is dark`);
   }
 });
