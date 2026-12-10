@@ -5,6 +5,7 @@
 // server sees, always in a POST body, never in a URL.
 import { PRIMARY_RELAY, clock, language, t } from "./hushmile-viewer.js";
 import { words114 } from "./words114.js";
+import { plateText } from "./plate.js";
 
 export const PASS_API = `${PRIMARY_RELAY}/v1/family/pass`;
 export const PUSH_KEY_API = `${PRIMARY_RELAY}/v1/family/push/key`;
@@ -100,7 +101,7 @@ const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 export function readStory(b) {
   const out = { cab: null, lastAt: num(b.lastAt), quietMin: Number.isInteger(b.quietMin) && b.quietMin > 0 ? b.quietMin : null, silenceMin: Number.isInteger(b.silenceMin) ? b.silenceMin : null, serverNow: num(b.now), bookAgain: null };
   if (b.cab && typeof b.cab === "object" && (text(b.cab.driver, 40) || text(b.cab.vehicle, 40))) {
-    out.cab = { driver: text(b.cab.driver, 40), vehicle: text(b.cab.vehicle, 40), since: num(b.cab.since), changed: b.cab.changed === true };
+    out.cab = { driver: text(b.cab.driver, 40), vehicle: plateText(text(b.cab.vehicle, 40)), since: num(b.cab.since), changed: b.cab.changed === true };
   }
   if (b.bookAgain && typeof b.bookAgain === "object" && text(b.bookAgain.agency, 80)) {
     out.bookAgain = { agency: text(b.bookAgain.agency, 80), phone: text(b.bookAgain.phone, 20) };
@@ -336,7 +337,7 @@ export function slipRows(slip) {
   const rows = [
     [w("slipDay"), dayText(s.day)],
     [w("slipRoute"), [s.from, s.to].filter(Boolean).join(" → ")],
-    [w("slipVehicle"), s.vehicle],
+    [w("slipVehicle"), plateText(s.vehicle)],
     [w("slipDriver"), s.driver],
     [w("slipStart"), num(s.startAt) ? clock(s.startAt) : ""],
     [w("slipEnd"), num(s.endAt) ? clock(s.endAt) : ""],

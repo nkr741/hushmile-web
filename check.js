@@ -9,6 +9,7 @@
 // The pure rules below are exported for the tests (test/check_test.mjs).
 import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
 import { readKeys, rememberKey, PASS_KEYS, readFamilyKeys } from "./passkeys.js";
+import { plateText } from "./plate.js";
 export { readKeys, rememberKey, PASS_KEYS };
 
 export const API = "https://api.hushmile.com/v1";
@@ -97,7 +98,7 @@ export function slipView(t, v) {
 /** The facts of a sealed duty slip, label and value, in order. */
 export function slipFacts(t, v) {
   const km = (x) => (x == null ? "–" : Number(x).toLocaleString("en-IN"));
-  const rows = [[t.slDay, dayText(v.day)], [t.slCustomer, v.customer || "–"], [t.slVehicle, v.vehicle || "–"], [t.slDriver, v.driver || "–"],
+  const rows = [[t.slDay, dayText(v.day)], [t.slCustomer, v.customer || "–"], [t.slVehicle, plateText(v.vehicle) || "–"], [t.slDriver, v.driver || "–"],
     [t.slStart, timeText(v.startAt) || "–"], [t.slEnd, timeText(v.endAt) || "–"]];
   if (v.odoStart != null || v.odoEnd != null) rows.push([t.slOdo, `${km(v.odoStart)} → ${km(v.odoEnd)}`]);
   rows.push([t.slKm, `${km(v.km || 0)} km`], [t.slHours, `${Number(v.hours || 0)} h`]);
@@ -107,10 +108,10 @@ export function slipFacts(t, v) {
 
 /** Cab state -> tone, title, body (verdict from cabVerdict). */
 export function cabView(t, v, verdict, m) {
-  const plate = v.plate || "", driver = v.driver || "";
+  const plate = plateText(v.plate), driver = v.driver || "";
   if (v.state === "unknown") return { tone: "bad", title: t.cabUnknown, body: t.cabUnknownBody, alarm: true };
   if (v.state === "registered") return { tone: "quiet", title: t.cabRegistered({ plate }), body: t.cabRegisteredBody({ agency: v.agency || "" }) };
-  if (v.state === "red") return { tone: "bad", title: t.cabRed, body: t.cabRedBody({ plate, booked: (v.booked || []).join(", ") }), alarm: true };
+  if (v.state === "red") return { tone: "bad", title: t.cabRed, body: t.cabRedBody({ plate, booked: (v.booked || []).map(plateText).join(", ") }), alarm: true };
   if (v.state === "amber") return { tone: "warn", title: t.cabAmber, body: t.cabOffline({ plate, driver }) };
   if (verdict === "green") return { tone: "good", title: t.cabGreen, body: t.cabGreenBody({ plate, driver, ref: v.ref || "" }) };
   if (verdict === "red") return { tone: "bad", title: t.cabRed, body: t.cabFar({ plate, metres: Math.round(m) }), alarm: true };
@@ -126,9 +127,9 @@ export function cabNowText(t, v) {
 
 /** 1.1.4: the family's trip link held in this browser, if any. */
 export function cabFamilyView(t, v) {
-  const plate = v.plate || "";
+  const plate = plateText(v.plate);
   if (v.family === "match") return { tone: "good", title: t.cabFamMatch, body: t.cabFamMatchBody({ plate }) };
-  if (v.family === "other") return { tone: "bad", title: t.cabFamOther, body: t.cabFamOtherBody({ plate, booked: (v.familyBooked || []).join(", ") }), alarm: true };
+  if (v.family === "other") return { tone: "bad", title: t.cabFamOther, body: t.cabFamOtherBody({ plate, booked: (v.familyBooked || []).map(plateText).join(", ") }), alarm: true };
   return null;
 }
 
@@ -264,7 +265,7 @@ if (typeof document !== "undefined") {
       if (verdict === "green" && v.licenceSeen) parts.push(el("p", { class: "small" }, t.cabLicence({ day: v.licenceSeen })));
       const links = el("div", { class: "links" });
       if (v.office) links.append(el("a", { href: `tel:${String(v.office).replace(/[^0-9+]/g, "")}`, class: "btn" }, t.cabCallOffice));
-      if (view.alarm && navigator.share) links.append(el("button", { type: "button", onclick: () => navigator.share({ text: t.cabTellText({ plate: v.plate || "", time: clock(Date.now()) }) }).catch(() => {}) }, t.cabTellFamily));
+      if (view.alarm && navigator.share) links.append(el("button", { type: "button", onclick: () => navigator.share({ text: t.cabTellText({ plate: plateText(v.plate), time: clock(Date.now()) }) }).catch(() => {}) }, t.cabTellFamily));
       if (links.childElementCount) parts.push(links);
       if (v.state === "check_distance" && verdict === "amber" && navigator.geolocation) parts.push(el("button", { type: "button", onclick: locate }, t.cabAllow), el("p", { class: "small" }, t.cabLocNote));
       out.replaceChildren(...parts);
