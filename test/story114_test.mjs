@@ -154,3 +154,12 @@ test("story 6: valid and altered slips and invoices, every language", () => {
   }
   assert.match(invoiceView(CHECK_STRINGS.en, { state: "matches", name: "RR Travels", number: "RR/26-27/0007", day: "2027-01-11" }).body, /11 Jan 2027/);
 });
+
+test("privacy: halt check is a headcount; names go with the trip; the QR only if turned on", () => {
+  const html = read("privacy.html");
+  const li = html.slice(html.indexOf('<li id="halt-check">'), html.indexOf("</li>", html.indexOf('<li id="halt-check">')));
+  assert.match(li, /counts heads/);
+  assert.match(li, /expected and counted numbers and the time/);
+  assert.match(li, /Passenger names and the halt records are deleted with the trip/);
+  assert.match(li, /Only if the travel company turns it on/);
+});
