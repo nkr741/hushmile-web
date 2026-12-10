@@ -458,7 +458,7 @@ function paintFamily() {
   }));
 }
 
-// App 1.1.4 story item 3: "Book this travels again" after the arrival (no
+// App 1.1.4 story item 3: "Book with {agency} again" after the arrival (no
 // sign-in; the family link is the key; a hidden field catches robots).
 let passReadAt = Date.now();
 let againOpen = false;
@@ -472,7 +472,7 @@ function paintAgain(pass) {
   if (!ag) return;
   $("again-title").textContent = w114("againTitle");
   $("again-intro").textContent = w114("againIntro", { agency: ag.agency });
-  $("again-btn").textContent = w114("againBtn");
+  $("again-btn").textContent = w114("againBtn", { agency: ag.agency });
   $("again-btn").hidden = againOpen;
   $("again-form").hidden = !againOpen;
   for (const [id, key] of [["ag-name-l", "fName"], ["ag-phone-l", "fPhone"], ["ag-from-l", "fFrom"], ["ag-to-l", "fTo"], ["ag-date-l", "fDate"], ["ag-pax-l", "fPax"], ["ag-send", "fSend"]]) $(id).textContent = w114(key);

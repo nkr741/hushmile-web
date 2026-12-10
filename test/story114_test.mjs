@@ -56,6 +56,10 @@ test("book again: shown after the arrival, checked, honeypot sent as typed", asy
   setLanguage("en");
   const p = G.readStory({ bookAgain: { agency: "RR Tours and Travels", phone: "9876543210" } });
   assert.deepEqual(p.bookAgain, { agency: "RR Tours and Travels", phone: "9876543210" });
+  // Review of the story screens: the button names the agency, in every language.
+  assert.equal(G.w("againBtn", { agency: "RR Travels" }), "Book with RR Travels again");
+  for (const lang of Object.keys(WORDS114)) assert.match(WORDS114[lang].againBtn, /\{agency\}/, lang);
+  assert.doesNotMatch(read("app.js"), /w114\("againBtn"\)/);
   const good = { name: "Lakshmi", phone: "98480 12345", from: "Hyderabad", to: "Tirupati", date: "2027-01-11", pax: 4, website: "" };
   assert.equal(G.enquiryProblem(good, "2026-12-10"), null);
   for (const bad of [{ name: "L" }, { phone: "12" }, { date: "2026-12-09" }, { pax: 0 }, { to: "" }]) {
