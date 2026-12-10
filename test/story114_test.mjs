@@ -1,0 +1,74 @@
+// node --test test/
+// App 1.1.4 story items on the watch page: one link for the whole tour (who
+// drives now), honest silence, and "Book this travels again".
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { setLanguage } from "../hushmile-viewer.js";
+import * as G from "../gaps114.js";
+import { WORDS114 } from "../words114.js";
+
+const require = createRequire(import.meta.url);
+const SW = require("../sw.js");
+const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+const KEY = "0123456789abcdef0123456789abcdef";
+const NOW = new Date(2026, 11, 10, 21, 0).getTime();
+const fetchOf = (status, body) => { const calls = []; const fn = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { ok: status < 300, status, json: async () => body }; }; fn.calls = calls; return fn; };
+
+test("the pass carries who drives now, the last update and book again", async () => {
+  setLanguage("en");
+  const f = fetchOf(200, { state: "active", expiresAt: NOW + 3600000, push: false, cab: { driver: "Suresh", vehicle: "TS09 CD 5678", since: NOW - 600000, changed: true }, lastAt: NOW - 180000, silenceMin: 25, now: NOW });
+  const p = await G.readPass(KEY, f);
+  assert.equal(p.cab.driver, "Suresh");
+  assert.equal(p.cab.vehicle, "TS09 CD 5678");
+  const lines = G.cabLines(p);
+  assert.equal(lines.now, "Now driving: Suresh · TS09 CD 5678");
+  assert.match(lines.changed, /^Driver or vehicle changed .*(am|pm)\. Same link, same trip\.$/);
+  const q = G.quietView(p, NOW, NOW);
+  assert.deepEqual([q.quiet, q.title], [false, "Last update 3 min ago"]);
+  // 4 minutes on this browser's clock (the server's clock counts).
+  assert.equal(G.quietView(p, NOW + 240000, NOW).title, "Last update 7 min ago");
+  assert.equal(p.bookAgain, null);
+});
+
+test("honest silence: 'No update for 25 min', in amber, never 'live'", async () => {
+  setLanguage("en");
+  const p = G.readStory({ cab: { driver: "Ravi", vehicle: "TS09 AB 1234" }, lastAt: NOW - 25 * 60000, silenceMin: 25, now: NOW });
+  const q = G.quietView(p, NOW, NOW);
+  assert.deepEqual([q.quiet, q.title], [true, "No update for 25 min"]);
+  assert.match(q.body, /travel office has been told/);
+  // The agency's own silence time.
+  assert.equal(G.quietView({ ...p, silenceMin: 40 }, NOW, NOW).quiet, false);
+  for (const lang of Object.keys(WORDS114)) {
+    for (const k of ["noUpdate", "noUpdateBody", "lastHeard", "cabNow", "cabChanged", "againBtn"]) {
+      assert.ok(WORDS114[lang][k], `${lang}.${k}`);
+      assert.doesNotMatch(WORDS114[lang][k], /\blive\b|real-time|लाइव|లైవ్|நேரலை|ಲೈವ್/i, `${lang}.${k}`);
+    }
+    for (const k of ["vehicle_changed", "silence", "resumed"]) assert.ok(SW.PUSH_WORDS[lang][k], `sw ${lang}.${k}`);
+  }
+  const html = read("index.html");
+  assert.match(html, /\.quiet strong \{ color: #965800;/);
+  assert.match(html, /id="quiet"[^>]*role="status"/);
+});
+
+test("book again: shown after the arrival, checked, honeypot sent as typed", async () => {
+  setLanguage("en");
+  const p = G.readStory({ bookAgain: { agency: "RR Tours and Travels", phone: "9876543210" } });
+  assert.deepEqual(p.bookAgain, { agency: "RR Tours and Travels", phone: "9876543210" });
+  const good = { name: "Lakshmi", phone: "98480 12345", from: "Hyderabad", to: "Tirupati", date: "2027-01-11", pax: 4, website: "" };
+  assert.equal(G.enquiryProblem(good, "2026-12-10"), null);
+  for (const bad of [{ name: "L" }, { phone: "12" }, { date: "2026-12-09" }, { pax: 0 }, { to: "" }]) {
+    assert.ok(G.enquiryProblem({ ...good, ...bad }, "2026-12-10"), JSON.stringify(bad));
+  }
+  const f = fetchOf(200, { sent: true, agency: "RR Tours and Travels" });
+  assert.equal(await G.sendEnquiry(KEY, good, f), "sent");
+  assert.equal(f.calls[0].url, "https://api.hushmile.com/v1/family/enquiry");
+  assert.deepEqual(f.calls[0].body, { key: KEY, name: "Lakshmi", phone: "9848012345", from: "Hyderabad", to: "Tirupati", date: "2027-01-11", pax: 4, website: "" });
+  assert.equal(await G.sendEnquiry(KEY, good, fetchOf(429, {})), "busy");
+  assert.equal(await G.sendEnquiry(KEY, good, fetchOf(400, {})), "check");
+  assert.equal(await G.sendEnquiry("nope", good, fetchOf(200, { sent: true })), "fail");
+  const html = read("index.html");
+  assert.match(html, /class="hp" aria-hidden="true"><label for="ag-website">Website<\/label><input id="ag-website" tabindex="-1"/);
+  assert.doesNotMatch(read("app.js"), /login|sign in/i);
+});

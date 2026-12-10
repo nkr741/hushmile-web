@@ -3,7 +3,7 @@ import { mapConfig } from "./map-config.js";
 import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, openDropFile, photoKey, tripCard, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
 import { checkHash, rememberKey } from "./passkeys.js";
 import { CHECK_STRINGS } from "./check-i18n.js";
-import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114 } from "./gaps114.js";
+import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114, cabLines, quietView, enquiryProblem, sendEnquiry } from "./gaps114.js";
 import { LANGUAGE_INFO } from "./i18n.js";
 
 const bands = { calm: "toneCalm", checkin: "toneCheckin", help: "toneHelp", quiet: "toneQuiet" };
@@ -395,6 +395,7 @@ let alertsState = "";
 const passStopped = () => !!familyKey && !!lastPass && (lastPass.state === "off" || lastPass.state === "expired");
 
 function showPassStopped() {
+  paintAgain(lastPass);
   clearInterval(timer);
   for (const s of streams) s.close();
   streams = [];
@@ -410,9 +411,21 @@ function paintFamily() {
   box.hidden = !pass || pass.state === "unknown";
   $("night").hidden = true;
   $("stops").hidden = true;
+  paintAgain(pass);
   if (box.hidden) return;
   if (passStopped()) return showPassStopped();
   $("pass-line").textContent = passLine(pass);
+  // App 1.1.4 story items 1 and 2: who drives now, and an honest line about
+  // the last update ("No update for 25 min" in amber once it is silent).
+  const cab = cabLines(pass);
+  $("cab-line").hidden = !cab;
+  $("cab-changed").hidden = !cab || !cab.changed;
+  if (cab) { $("cab-line").textContent = cab.now; $("cab-changed").textContent = cab.changed; }
+  const quiet = quietView(pass, Date.now(), passReadAt);
+  $("quiet").hidden = !quiet || !quiet.quiet;
+  $("heard-line").hidden = !quiet || quiet.quiet;
+  if (quiet && quiet.quiet) { $("quiet-title").textContent = quiet.title; $("quiet-body").textContent = quiet.body; }
+  else if (quiet) $("heard-line").textContent = quiet.title;
   // Browser alerts: only when the server has them set up.
   const support = pushSupport();
   const alerts = $("alerts");
@@ -445,12 +458,47 @@ function paintFamily() {
   }));
 }
 
+// App 1.1.4 story item 3: "Book this travels again" after the arrival (no
+// sign-in; the family link is the key; a hidden field catches robots).
+let passReadAt = Date.now();
+let againOpen = false;
+function todayYmd() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function paintAgain(pass) {
+  const ag = pass && pass.state !== "off" && pass.bookAgain;
+  $("again").hidden = !ag;
+  if (!ag) return;
+  $("again-title").textContent = w114("againTitle");
+  $("again-intro").textContent = w114("againIntro", { agency: ag.agency });
+  $("again-btn").textContent = w114("againBtn");
+  $("again-btn").hidden = againOpen;
+  $("again-form").hidden = !againOpen;
+  for (const [id, key] of [["ag-name-l", "fName"], ["ag-phone-l", "fPhone"], ["ag-from-l", "fFrom"], ["ag-to-l", "fTo"], ["ag-date-l", "fDate"], ["ag-pax-l", "fPax"], ["ag-send", "fSend"]]) $(id).textContent = w114(key);
+  $("ag-date").min = todayYmd();
+}
+$("again-btn").addEventListener("click", () => { againOpen = true; paintAgain(lastPass); $("ag-name").focus(); });
+$("again-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = { name: $("ag-name").value, phone: $("ag-phone").value, from: $("ag-from").value, to: $("ag-to").value, date: $("ag-date").value, pax: Number($("ag-pax").value), website: $("ag-website").value };
+  const note = $("ag-note");
+  const problem = enquiryProblem(f, todayYmd());
+  note.hidden = false;
+  if (problem) { note.textContent = problem; return; }
+  $("ag-send").disabled = true;
+  const res = await sendEnquiry(familyKey, f);
+  $("ag-send").disabled = res === "sent";
+  const agency = lastPass && lastPass.bookAgain ? lastPass.bookAgain.agency : "";
+  note.textContent = res === "sent" ? w114("fSent", { agency }) : res === "busy" ? w114("fBusy") : res === "check" ? w114("fCheck") : w114("fFail");
+});
+
 async function refreshFamily() {
   if (!familyKey) return;
   const asked = familyKey;
   const got = await readPass(asked);
   if (asked !== familyKey) return;
-  if (got) lastPass = got;
+  if (got) { lastPass = got; passReadAt = Date.now(); }
   paintFamily();
   if (passStopped()) clearInterval(familyTimer);
 }

@@ -15,6 +15,7 @@ export const SLIP_VIEW_API = `${PRIMARY_RELAY}/v1/slip/view`;
 export const SLIP_SIGN_API = `${PRIMARY_RELAY}/v1/slip/sign`;
 export const STATEMENT_API = `${PRIMARY_RELAY}/v1/client/statement`;
 export const STATEMENT_PDF_API = `${PRIMARY_RELAY}/v1/client/statement/pdf`;
+export const ENQUIRY_API = `${PRIMARY_RELAY}/v1/family/enquiry`;
 export const PASS_EVERY_MS = 2 * 60000;
 
 const HEX32 = /^[0-9a-f]{32}$/;
@@ -80,9 +81,72 @@ export async function readPass(key, fetchFn = globalThis.fetch) {
     const b = got.body;
     const state = ["active", "expired", "off"].includes(b.state) ? b.state : null;
     if (!state) return null;
-    return { state, expiresAt: num(b.expiresAt), push: b.push === true, night: readNight(b.night), stops: readStops(b.stops) };
+    return { state, expiresAt: num(b.expiresAt), push: b.push === true, night: readNight(b.night), stops: readStops(b.stops), ...readStory(b) };
   } catch {
     return null;
+  }
+}
+
+// ---- App 1.1.4 story items 1 to 3 -------------------------------------------
+
+const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+
+/**
+ * What the pass adds (story114a.go): cab {driver first name, vehicle, since},
+ * lastAt and quietMin (when the trip has been silent for the agency's
+ * silence time), silenceMin, the server's now, and bookAgain {agency, phone}
+ * after the arrival.
+ */
+export function readStory(b) {
+  const out = { cab: null, lastAt: num(b.lastAt), quietMin: Number.isInteger(b.quietMin) && b.quietMin > 0 ? b.quietMin : null, silenceMin: Number.isInteger(b.silenceMin) ? b.silenceMin : null, serverNow: num(b.now), bookAgain: null };
+  if (b.cab && typeof b.cab === "object" && (text(b.cab.driver, 40) || text(b.cab.vehicle, 40))) {
+    out.cab = { driver: text(b.cab.driver, 40), vehicle: text(b.cab.vehicle, 40), since: num(b.cab.since), changed: b.cab.changed === true };
+  }
+  if (b.bookAgain && typeof b.bookAgain === "object" && text(b.bookAgain.agency, 80)) {
+    out.bookAgain = { agency: text(b.bookAgain.agency, 80), phone: text(b.bookAgain.phone, 20) };
+  }
+  return out;
+}
+
+/** Who drives now, and the line about a change (same link, same trip). */
+export function cabLines(pass) {
+  if (!pass || !pass.cab) return null;
+  const c = pass.cab;
+  return { now: w("cabNow", { driver: c.driver || "–", vehicle: c.vehicle || "–" }), changed: c.changed && c.since ? w("cabChanged", { at: clock(c.since) }) : "" };
+}
+
+/**
+ * Honest silence: "No update for 25 min" once the trip has been silent for
+ * the agency's silence time, else "Last update 3 min ago". Never "live".
+ * [now] is this browser's clock; the server's clock is used for the gap.
+ */
+export function quietView(pass, now = Date.now(), readAt = now) {
+  if (!pass || !pass.lastAt) return null;
+  const serverNow = (pass.serverNow || readAt) + Math.max(0, now - readAt);
+  const mins = Math.max(0, Math.floor((serverNow - pass.lastAt) / 60000));
+  const limit = pass.silenceMin || 25;
+  if (mins >= limit) return { quiet: true, title: w("noUpdate", { n: mins }), body: w("noUpdateBody") };
+  return { quiet: false, title: mins < 1 ? w("lastHeardNow") : w("lastHeard", { n: mins }), body: "" };
+}
+
+/** The enquiry form, checked before sending; null when fine, else the words. */
+export function enquiryProblem(f, today) {
+  const phone = String(f.phone || "").replace(/[\s-]/g, "");
+  const pax = Number(f.pax);
+  if (String(f.name || "").trim().length < 2 || !/^\+?\d{10,13}$/.test(phone) || String(f.from || "").trim().length < 2 || String(f.to || "").trim().length < 2) return w("fCheck");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || "")) || String(f.date) < today || !Number.isInteger(pax) || pax < 1 || pax > 60) return w("fCheck");
+  return null;
+}
+
+/** POST /v1/family/enquiry: "sent", "check", "busy" or "fail". */
+export async function sendEnquiry(key, f, fetchFn = globalThis.fetch) {
+  if (!HEX32.test(String(key || ""))) return "fail";
+  try {
+    const got = await post(ENQUIRY_API, { key, name: String(f.name || "").trim(), phone: String(f.phone || "").replace(/[\s-]/g, ""), from: String(f.from || "").trim(), to: String(f.to || "").trim(), date: f.date, pax: Number(f.pax), website: String(f.website || "") }, fetchFn);
+    if (got.ok && got.body && got.body.sent === true) return "sent";
+    return got.status === 429 ? "busy" : got.status === 400 ? "check" : "fail";
+  } catch {
+    return "fail";
   }
 }
 
