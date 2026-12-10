@@ -72,3 +72,44 @@ test("book again: shown after the arrival, checked, honeypot sent as typed", asy
   assert.match(html, /class="hp" aria-hidden="true"><label for="ag-website">Website<\/label><input id="ag-website" tabindex="-1"/);
   assert.doesNotMatch(read("app.js"), /login|sign in/i);
 });
+
+// ---- Story 4: windshield QR
+import { stickerTarget } from "../v.js";
+import { route, cabNowText, cabFamilyView } from "../check.js";
+import { CHECK_STRINGS, CHECK_LANGS } from "../check-i18n.js";
+import { checkHash, readFamilyKeys, rememberFamilyKey } from "../passkeys.js";
+
+const STK = "AbCdEfGhIjKlMnOpQrSt_-", SIG = "Zx9Yw8Vu7Ts6Rq5P";
+
+test("story 4: the windshield QR opens the cab check with the signed token", () => {
+  assert.equal(stickerTarget(`?t=${STK}.${SIG}`), `check.html#c${STK}.${SIG}`);
+  assert.equal(stickerTarget(`?t=${STK}`), `check.html#c${STK}`);
+  assert.equal(stickerTarget(`?t=../x`), "check.html#bad");
+  assert.equal(stickerTarget(""), "check.html#bad");
+  assert.deepEqual(route(`#c${STK}.${SIG}`), { kind: "cab", sticker: `${STK}.${SIG}` });
+  assert.deepEqual(route(`#c${STK}`), { kind: "cab", sticker: STK });
+  assert.equal(route(`#c${STK}.short`), null);
+  assert.equal(checkHash(`#c${STK}.${SIG}`), `c${STK}.${SIG}`);
+});
+
+test("story 4: now driving, and the family's trip, in every language", () => {
+  for (const l of CHECK_LANGS) {
+    const t = CHECK_STRINGS[l];
+    assert.match(cabNowText(t, { now: { active: true, state: "on_trip", driver: "Ravi" } }), /Ravi/);
+    assert.match(cabNowText(t, { now: { active: true, state: "to_pickup", driver: "Ravi" } }), /Ravi/);
+    assert.equal(cabNowText(t, { now: { active: false } }), t.cabNowIdle);
+    assert.equal(cabFamilyView(t, { plate: "TS09 AB 1234" }), null);
+    assert.equal(cabFamilyView(t, { family: "match", plate: "TS09 AB 1234" }).tone, "good");
+    const o = cabFamilyView(t, { family: "other", plate: "TS09 ZZ 9999", familyBooked: ["TS09 AB 1234"] });
+    assert.equal(o.tone, "bad"); assert.ok(o.alarm); assert.match(o.body, /TS09 AB 1234/); assert.match(o.body, /TS09 ZZ 9999/);
+    for (const k of ["cabNowIdle", "cabFamMatch", "cabFamOther"]) assert.doesNotMatch(t[k], /\blive\b/i);
+  }
+});
+
+test("story 4: family links are kept in this browser only, newest first, at most 5", () => {
+  const m = new Map(); const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  for (let i = 0; i < 7; i++) rememberFamilyKey(store, String(i).repeat(32));
+  rememberFamilyKey(store, "not-a-key");
+  const keys = readFamilyKeys(store);
+  assert.equal(keys.length, 5); assert.equal(keys[0], "6".repeat(32));
+});

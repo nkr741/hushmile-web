@@ -1,7 +1,7 @@
 import { createMap } from "./map-view.js";
 import { mapConfig } from "./map-config.js";
 import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, openDropFile, photoKey, tripCard, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
-import { checkHash, rememberKey } from "./passkeys.js";
+import { checkHash, rememberKey, rememberFamilyKey } from "./passkeys.js";
 import { CHECK_STRINGS } from "./check-i18n.js";
 import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114, cabLines, quietView, enquiryProblem, sendEnquiry } from "./gaps114.js";
 import { LANGUAGE_INFO } from "./i18n.js";
@@ -518,6 +518,7 @@ async function swReg(create) {
 function startFamily(key) {
   clearInterval(familyTimer);
   familyKey = key || null;
+  if (familyKey) { try { rememberFamilyKey(localStorage, familyKey); } catch {} }
   lastPass = null;
   alertsState = "";
   paintFamily();

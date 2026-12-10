@@ -1,12 +1,13 @@
 // Hushmile 1.1.3 public checks, no sign-in (watch.hushmile.com/check.html):
 //   #i<id>            is this invoice genuine and unchanged (with the amount on the paper)
-//   #c<sticker>       is this my cab (vehicle sticker; distance worked out in this browser)
+//   #c<sticker>[.sig] is this my cab (vehicle sticker; distance worked out in this browser).
+//                     The 1.1.4 windshield QR is watch.hushmile.com/v?t=<sticker>.<sig> (v.html moves it here).
 //   #k<tour>.<code>   back at the vehicle (self check-in at a tour halt)
 //   #q<key>           a quote from the agency
 //   #r<dropkey>       rate the trip (from the passenger's drop-off link)
 // The pure rules below are exported for the tests (test/check_test.mjs).
 import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
-import { readKeys, rememberKey, PASS_KEYS } from "./passkeys.js";
+import { readKeys, rememberKey, PASS_KEYS, readFamilyKeys } from "./passkeys.js";
 export { readKeys, rememberKey, PASS_KEYS };
 
 export const API = "https://api.hushmile.com/v1";
@@ -17,7 +18,7 @@ export function route(hash) {
   const h = String(hash || "").replace(/^#/, "");
   let m;
   if ((m = /^i([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "invoice", id: m[1] };
-  if ((m = /^c([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "cab", sticker: m[1] };
+  if ((m = /^c([A-Za-z0-9_-]{22}(?:\.[A-Za-z0-9_-]{16})?)$/.exec(h))) return { kind: "cab", sticker: m[1] };
   if ((m = /^k([0-9a-f]{32})\.([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "checkin", tour: m[1], code: m[2] };
   if ((m = /^q([A-Za-z0-9_-]{24})$/.exec(h))) return { kind: "quote", key: m[1] };
   if ((m = /^r([0-9a-f]{32})$/.exec(h))) return { kind: "rate", key: m[1] };
@@ -72,6 +73,21 @@ export function cabView(t, v, verdict, m) {
   if (verdict === "green") return { tone: "good", title: t.cabGreen, body: t.cabGreenBody({ plate, driver, ref: v.ref || "" }) };
   if (verdict === "red") return { tone: "bad", title: t.cabRed, body: t.cabFar({ plate, metres: Math.round(m) }), alarm: true };
   return { tone: "warn", title: t.cabAmber, body: t.cabNoLoc({ plate, driver }) };
+}
+
+/** 1.1.4: what anyone at the windshield sees about the vehicle now. */
+export function cabNowText(t, v) {
+  const n = v.now || {};
+  if (!n.active) return t.cabNowIdle;
+  return n.state === "to_pickup" ? t.cabNowPickup({ driver: n.driver || "" }) : t.cabNowTrip({ driver: n.driver || "" });
+}
+
+/** 1.1.4: the family's trip link held in this browser, if any. */
+export function cabFamilyView(t, v) {
+  const plate = v.plate || "";
+  if (v.family === "match") return { tone: "good", title: t.cabFamMatch, body: t.cabFamMatchBody({ plate }) };
+  if (v.family === "other") return { tone: "bad", title: t.cabFamOther, body: t.cabFamOtherBody({ plate, booked: (v.familyBooked || []).join(", ") }), alarm: true };
+  return null;
 }
 
 export function pickLang(saved, prefs) {
@@ -171,13 +187,19 @@ if (typeof document !== "undefined") {
 
   async function cab(r) {
     say(t.loading);
-    const res = await post("/cab/check", { sticker: r.sticker, keys: readKeys(localStorage) });
+    const res = await post("/cab/check", { sticker: r.sticker, keys: readKeys(localStorage), family: readFamilyKeys(localStorage) });
     if (res.status !== 200) return say(failText(res), "bad");
     const v = res.body;
     document.title = t.cabTitle;
     const paint = (verdict, m) => {
-      const view = cabView(t, v, verdict, m);
+      const fam = cabFamilyView(t, v);
+      const own = cabView(t, v, verdict, m);
+      // A family link wins over "registered"; a passenger link keeps its own verdict.
+      const view = fam && (v.state === "registered" || fam.alarm) ? fam : own;
       const parts = [card(view)];
+      if (view !== own && v.state !== "registered") parts.push(card(own));
+      else if (fam && view !== fam) parts.push(card(fam));
+      if (v.state !== "unknown") parts.push(el("p", { class: "now" }, cabNowText(t, v)));
       if (verdict === "green" && v.licenceSeen) parts.push(el("p", { class: "small" }, t.cabLicence({ day: v.licenceSeen })));
       const links = el("div", { class: "links" });
       if (v.office) links.append(el("a", { href: `tel:${String(v.office).replace(/[^0-9+]/g, "")}`, class: "btn" }, t.cabCallOffice));
