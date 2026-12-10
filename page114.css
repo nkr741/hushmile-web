@@ -1,0 +1,25 @@
+:root { --bg:#f5f7fb; --card:#fff; --fg:#14213d; --muted:#5b6475; --line:#d9dee8; --blue:#2d69fc; --good:#1a7f4b; --bad:#b42318; --link:#1f5ae0; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f1420; --card:#182033; --fg:#e8ecf4; --muted:#a8b1c2; --line:#2b3550; --link:#8fb0ff; --good:#4cc38a; --bad:#ff8a7a; } }
+* { box-sizing: border-box; } body { margin:0; background:var(--bg); color:var(--fg); font: 17px/1.45 system-ui, -apple-system, "Noto Sans", sans-serif; overflow-wrap: anywhere; }
+a { color: var(--link); }
+main { max-width: 640px; margin: 0 auto; padding: 16px; }
+header { display:flex; align-items:center; gap:10px; flex-wrap: wrap; } header h1 { font-size: 1.2rem; margin:0; flex:1; }
+.mark { width:36px; height:36px; border-radius:10px; background:var(--blue); color:#fff; display:grid; place-items:center; font-weight:800; }
+select, input { font: inherit; padding: 10px 12px; border-radius: 12px; border:1px solid var(--line); background: var(--card); color: var(--fg); min-height: 48px; max-width: 100%; }
+input { width: 100%; }
+button, .btn { font: inherit; font-weight:700; min-height:48px; padding: 0 18px; border-radius: 14px; border:0; background: var(--blue); color:#fff; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+button.quiet { background: transparent; color: var(--link); border: 1px solid var(--line); }
+button:disabled { opacity: .5; cursor: default; }
+.card { border-radius: 20px; padding: 16px; margin: 14px 0; background: var(--card); }
+.card h2 { margin: 0 0 8px; font-size: 1.3rem; }
+.muted { color: var(--muted); font-size: .95rem; }
+.facts { display: grid; grid-template-columns: minmax(7em, auto) 1fr; gap: 6px 14px; margin: 0; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; font-weight: 600; }
+.pad { width: 100%; height: 220px; border: 2px dashed var(--line); border-radius: 16px; background: #fff; touch-action: none; display: block; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.msg { font-weight: 700; } .msg.bad { color: var(--bad); } .msg.good { color: var(--good); }
+.list { list-style: none; padding: 0; margin: 0; } .list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.list .late { color: var(--bad); font-weight: 700; }
+.total { font-size: 1.6rem; font-weight: 800; }
+[hidden] { display: none !important; }
+.pad-label { margin: 14px 0 6px; }

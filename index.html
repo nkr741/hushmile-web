@@ -65,6 +65,8 @@
     .help h2 { margin: 0 0 8px; font-size: 1.1rem; } .help .links { display: flex; flex-wrap: wrap; gap: 8px; }
     .help a { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); color: var(--fg); text-decoration: none; }
     .help .small { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+    .pass-line { margin: 0; font-weight: 600; } #alerts button, #night button { margin-top: 10px; } #pass [hidden], #night [hidden] { display: none; }
+    .stops-list li { flex-wrap: wrap; } .stops-list li.done span:first-child::after { content: " ✓"; color: var(--calm); } #pass .small, #night .small, #stops .small { color: var(--muted); font-size: .9rem; }
     #not-from-phone { color: var(--muted); font-size: .9rem; margin-top: 8px; }
   </style>
 </head>
@@ -87,6 +89,9 @@
       <div id="events" class="itin events" hidden></div>
       <div id="not-from-phone" class="small" hidden></div>
     </section>
+    <section id="pass" class="help" aria-live="polite" hidden><p id="pass-line" class="pass-line"></p><div id="alerts" hidden><p id="alerts-hint" class="small"></p><button type="button" id="alerts-btn" hidden></button><p id="alerts-note" class="small" hidden></p></div></section>
+    <section id="night" class="drop" aria-live="polite" hidden><h2 id="night-title"></h2><p id="night-line"></p><button type="button" id="night-btn" hidden></button><p id="night-note" class="small" hidden></p></section>
+    <section id="stops" class="help" hidden><h2 id="stops-title"></h2><ol id="stops-list" class="trip-files stops-list"></ol></section>
     <section id="drop" class="drop" aria-live="polite" hidden><h2 id="drop-title"></h2><div id="drop-code" class="drop-code"></div><p id="drop-body"></p><a id="drop-rate" class="drop-rate" href="./check.html" hidden></a></section>
     <section id="trip" class="drop" aria-live="polite" hidden><h2 id="trip-photo-title" hidden></h2><img id="trip-photo" class="trip-photo" alt="" hidden referrerpolicy="no-referrer"><p id="trip-pickups" class="small" hidden></p><h2 id="trip-files-title" hidden></h2><p id="trip-files-hint" class="small" hidden></p><ul id="trip-files" class="trip-files"></ul><p id="trip-note" class="small" hidden></p></section>
     <section id="help" class="help" hidden><h2 id="help-title"></h2><div id="help-links" class="links"></div><div id="help-search" class="links" style="margin-top:8px"></div><div id="help-note" class="small"></div></section>

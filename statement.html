@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.hushmile.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./page114.css">
+  <title>Hushmile · Statement</title>
+</head>
+<body>
+  <main>
+    <header><div class="mark" aria-hidden="true">H</div><h1 id="title">Statement</h1><label><span id="lang-label" class="muted">Language</span> <select id="lang"></select></label></header>
+    <p id="msg" class="msg bad" role="status" aria-live="polite"></p>
+    <section id="head" class="card" hidden>
+      <h2 id="agency"></h2>
+      <p id="customer"></p>
+      <p id="period" class="muted"></p>
+      <dl id="sums" class="facts"></dl>
+      <div class="row"><button type="button" id="pdf"></button></div>
+    </section>
+    <section id="inv" class="card" hidden><h2 id="inv-title"></h2><ul id="inv-list" class="list"></ul></section>
+    <section id="rows" class="card" hidden><ul id="row-list" class="list"></ul></section>
+    <p id="note" class="muted"></p>
+    <p class="muted"><a id="privacy" href="./privacy.html">Privacy</a></p>
+  </main>
+  <script type="module" src="./statement.js"></script>
+</body>
+</html>

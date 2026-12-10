@@ -139,6 +139,8 @@ export function linkKeyFromText(text) {
  * A travel desk passenger link may also carry a drop-off code key
  * ("#ABCD-EFGH.d<32 hex>", app 1.1.1): then {code, key, drop}. An older page
  * reads only the code before the first dot, so such a link still opens.
+ * From app 1.1.4 a company trip link also carries the family pass
+ * (".f<32 hex>", API 1.6.9), in any order with ".d": then {..., family}.
  */
 export function readInput(raw) {
   let text = String(raw || "").trim();
@@ -152,12 +154,17 @@ export function readInput(raw) {
   const code = shownCode(parts[0]);
   let key = null;
   let drop = null;
+  let family = null;
   for (const part of parts.slice(1)) {
     const d = /^d([0-9a-f]{32})$/i.exec(part.trim());
+    const f = /^f([0-9a-f]{32})$/i.exec(part.trim());
     if (d) drop = d[1].toLowerCase();
+    else if (f) family = f[1].toLowerCase();
     else key ??= linkKeyFromText(part);
   }
-  return drop ? { code, key, drop } : { code, key };
+  const out = drop ? { code, key, drop } : { code, key };
+  if (family) out.family = family;
+  return out;
 }
 
 // ---- Drop-off code (travel desk passengers, API 1.5.17) ---------------------
