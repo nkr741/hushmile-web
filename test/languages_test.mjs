@@ -38,12 +38,12 @@ test("Tamil and Kannada have every web string with the same placeholders, in the
 test("Tamil and Kannada sentences, plural and clock", () => {
   const evening = new Date(2026, 9, 28, 20, 5).getTime();
   setLanguage("ta");
-  assert.equal(clock(evening), "8:05 PM");
+  assert.equal(clock(evening), "8:05 pm");
   assert.equal(t.jsAlmost({ n: 1 }), "கிட்டத்தட்ட வந்தாச்சு, இன்னும் சுமார் 1 நிமிஷம்.");
   assert.equal(t.jsHelp({ name: "ரவி" }), "ரவி உதவி கேட்டிருக்காங்க. உடனே கால் பண்ணுங்க.");
-  assert.match(dayAndClock(evening, evening), /8:05 PM/);
+  assert.match(dayAndClock(evening, evening), /8:05 pm/);
   setLanguage("kn");
-  assert.equal(clock(evening), "8:05 PM");
+  assert.equal(clock(evening), "8:05 pm");
   assert.equal(t.jsAlmost({ n: 3 }), "ಬಹುತೇಕ ತಲುಪಿದ್ದಾರೆ, ಇನ್ನೂ ಸುಮಾರು 3 ನಿಮಿಷ.");
   assert.equal(t.jsArrived({ name: "ರವಿ" }), "ರವಿ ತಲುಪಿದ್ದಾರೆ.");
   setLanguage("hi");
