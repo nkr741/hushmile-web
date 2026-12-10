@@ -174,10 +174,69 @@ export async function readDrop(key, fetchFn = globalThis.fetch) {
     if (!res.ok) return null;
     const body = await res.json();
     const state = body && body.state;
-    if (state === "open" && /^\d{4}$/.test(String(body.code || ""))) return { state, code: String(body.code) };
-    if (state === "verified" && typeof body.at === "number") return { state, at: body.at };
-    if (state === "closed") return { state };
+    let out = null;
+    if (state === "open" && /^\d{4}$/.test(String(body.code || ""))) out = { state, code: String(body.code) };
+    else if (state === "verified" && typeof body.at === "number") out = { state, at: body.at };
+    else if (state === "closed") out = { state };
+    if (out) Object.assign(out, tripExtras(body));
+    return out;
+  } catch {
     return null;
+  }
+}
+
+// ---- What the office shared for the trip (API 1.6.3) ------------------------
+// Travel documents marked for the family (titles only; each opens by a short
+// link asked for with the same key), how many pickups are done, and the
+// vehicle's cover photo when the office turned it on. Never names or phones.
+export const DROP_FILE_API = `${PRIMARY_RELAY}/v1/drop/file`;
+const FILE_KINDS = new Set(["ticket", "hotel", "itinerary", "permit", "insurance", "other"]);
+
+/** The build 139 fields of a /v1/drop/view answer, checked; {} when none. */
+export function tripExtras(body) {
+  const out = {};
+  if (Array.isArray(body && body.files)) {
+    const files = body.files
+      .filter((f) => f && /^[0-9a-f]{32}$/.test(String(f.id || "")) && typeof f.title === "string" && f.title.trim())
+      .slice(0, 10)
+      .map((f) => ({ id: String(f.id), title: String(f.title).trim().slice(0, 80), kind: FILE_KINDS.has(f.kind) ? f.kind : "other", pdf: f.mime === "application/pdf", size: Number(f.size) || 0 }));
+    if (files.length) out.files = files;
+  }
+  const pk = body && body.pickups;
+  if (pk && Number.isInteger(pk.total) && Number.isInteger(pk.done) && pk.total > 1 && pk.done >= 0 && pk.done <= pk.total) out.pickups = { total: pk.total, done: pk.done };
+  const ph = body && body.vehiclePhoto;
+  if (ph && typeof ph.url === "string" && ph.url.startsWith(`${PRIMARY_RELAY}/v1/blob?`)) out.photo = { url: ph.url, width: Number(ph.width) || 0, height: Number(ph.height) || 0 };
+  return out;
+}
+
+/** What the trip card says; null hides it. */
+export function tripCard(drop) {
+  if (!drop || (!drop.files && !drop.pickups && !drop.photo)) return null;
+  return {
+    // Pickup progress only while the trip is running; after the drop-off it
+    // would read as stale ("2 of 3 pickups done" on a finished trip).
+    pickups: drop.pickups && drop.state === "open" ? t.webMpkProgress({ done: drop.pickups.done, total: drop.pickups.total }) : "",
+    photo: drop.photo ? { url: drop.photo.url, alt: t.webVphAlt(), title: t.webVphTitle() } : null,
+    filesTitle: drop.files ? t.webTfTitle() : "",
+    filesHint: drop.files ? t.webTfHint() : "",
+    files: (drop.files || []).map((f) => ({ id: f.id, title: f.title, open: t.webTfOpen() })),
+  };
+}
+
+/** The blob a signed photo link points at (its k), so a fresh signature for
+ * the same photo does not download it again on every poll. */
+export function photoKey(url) {
+  try { return new URL(String(url)).searchParams.get("k") || String(url); } catch { return String(url || ""); }
+}
+
+/** A short link to one shared document (POST body, never a URL); null on failure. */
+export async function openDropFile(key, file, fetchFn = globalThis.fetch) {
+  if (!/^[0-9a-f]{32}$/.test(String(key || "")) || !/^[0-9a-f]{32}$/.test(String(file || ""))) return null;
+  try {
+    const res = await fetchFn(DROP_FILE_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, file }) });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body && typeof body.url === "string" && body.url.startsWith(`${PRIMARY_RELAY}/v1/blob?`) ? body.url : null;
   } catch {
     return null;
   }
