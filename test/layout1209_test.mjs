@@ -31,3 +31,7 @@ test("viewer: the language picker is a 44px touch target", () => {
 test("api: the example request scrolls from the keyboard", () => {
   assert.match(read("api.html"), /<pre tabindex="0" aria-label="Example request">/);
 });
+
+test("duty: a long one-word title (Tamil) wraps at 320px", () => {
+  assert.match(read("duty.html"), /h1 \{ overflow-wrap: break-word;/);
+});
