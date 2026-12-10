@@ -35,3 +35,9 @@ test("api: the example request scrolls from the keyboard", () => {
 test("duty: a long one-word title (Tamil) wraps at 320px", () => {
   assert.match(read("duty.html"), /h1 \{ overflow-wrap: break-word;/);
 });
+
+test("check: status colours keep 4.5:1 on the dark card; the alarm card keeps white on red", () => {
+  const c = read("check.html");
+  assert.match(c, /--good:#4cc38a; --warn:#f0a43a; --bad:#ff8a7a;/);
+  assert.match(c, /\.card\.alarm \{ background: #b42318; color: #fff;/);
+});
