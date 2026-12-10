@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.hushmile.com https://ntfy.sh https://tiles.openfreemap.org; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.hushmile.com https://ntfy.sh https://tiles.openfreemap.org; img-src 'self' https://api.hushmile.com data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./vendor/leaflet.css">
   <title>Hushmile · How is the journey going?</title>
@@ -53,6 +53,11 @@
     .sos a { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 16px; border-radius: 22px; background: #fff; color: #8e1b24; font-weight: 700; text-decoration: none; }
     .drop-rate { display: inline-flex; margin-top: 10px; min-height: 48px; align-items: center; padding: 0 18px; border-radius: 14px; background: #2d69fc; color: #fff; font-weight: 700; text-decoration: none; }
     .drop-rate[hidden] { display: none; }
+    .trip-photo { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 14px; margin-bottom: 10px; }
+    .trip-photo[hidden], #trip [hidden] { display: none; }
+    .trip-files { list-style: none; padding: 0; margin: 8px 0 0; text-align: start; }
+    .trip-files li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line, #e3e6ee); }
+    .trip-files button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #2d69fc; color: #fff; font-weight: 700; }
     .drop { border-radius: 20px; padding: 14px; margin-top: 12px; background: var(--card); border: 2px solid #2d69fc; text-align: center; }
     .drop h2 { margin: 0 0 6px; font-size: 1.1rem; } .drop p { margin: 6px 0 0; line-height: 1.4; color: var(--muted); }
     .drop-code { font-size: 2.6rem; font-weight: 800; letter-spacing: .4em; padding-left: .4em; font-variant-numeric: tabular-nums; }
@@ -83,6 +88,7 @@
       <div id="not-from-phone" class="small" hidden></div>
     </section>
     <section id="drop" class="drop" aria-live="polite" hidden><h2 id="drop-title"></h2><div id="drop-code" class="drop-code"></div><p id="drop-body"></p><a id="drop-rate" class="drop-rate" href="./check.html" hidden></a></section>
+    <section id="trip" class="drop" aria-live="polite" hidden><h2 id="trip-photo-title" hidden></h2><img id="trip-photo" class="trip-photo" alt="" hidden referrerpolicy="no-referrer"><p id="trip-pickups" class="small" hidden></p><h2 id="trip-files-title" hidden></h2><p id="trip-files-hint" class="small" hidden></p><ul id="trip-files" class="trip-files"></ul><p id="trip-note" class="small" hidden></p></section>
     <section id="help" class="help" hidden><h2 id="help-title"></h2><div id="help-links" class="links"></div><div id="help-search" class="links" style="margin-top:8px"></div><div id="help-note" class="small"></div></section>
     <section id="map-box" class="map-box" hidden><div id="map" role="region" aria-label="Map of the journey"></div><div class="legend"><span id="legend-planned"><i style="background:#2d69fc"></i><span id="legend-planned-text"></span></span><span id="legend-driven" hidden><i style="background:#0e7c66"></i><span id="legend-driven-text"></span></span></div><div id="map-note" class="map-note"></div></section>
     <form id="form" autocomplete="off">
