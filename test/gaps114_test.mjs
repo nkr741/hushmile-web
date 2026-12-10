@@ -264,7 +264,8 @@ test("dates read 11 Jan 2027 and times 12-hour, in every language", () => {
     assert.match(d, /^11\u00A0\S+\u00A02027$/, l);
     assert.ok(!d.includes("2027-01"), l);
     const at = G.whenText(new Date(2027, 0, 11, 12, 30).getTime());
-    assert.match(at, /^11\u00A0\S+\u00A02027, 12:30\u00A0pm$/, l);
+    // te/ta/kn: the day-period word before the time (review of the story screens).
+    assert.match(at, ["te", "ta", "kn"].includes(l) ? /^11\u00A0\S+\u00A02027, \S+[\s\u00A0]12:30$/ : /^11\u00A0\S+\u00A02027, 12:30\u00A0pm$/, l);
   }
   setLanguage("en");
   assert.equal(G.dayText("2027-01-11"), "11\u00A0Jan\u00A02027");

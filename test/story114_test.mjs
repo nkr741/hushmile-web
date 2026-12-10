@@ -163,3 +163,29 @@ test("privacy: halt check is a headcount; names go with the trip; the QR only if
   assert.match(li, /Passenger names and the halt records are deleted with the trip/);
   assert.match(li, /Only if the travel company turns it on/);
 });
+
+test("te/ta/kn: the day-period word, so a suffix never glues to am/pm", async () => {
+  const V = await import("../hushmile-viewer.js");
+  const at = (h, m) => { const d = new Date(2027, 0, 15, h, m); return d.getTime(); };
+  V.setLanguage("te");
+  assert.equal(V.clock(at(10, 20)), "ఉదయం 10:20");
+  assert.equal(G.w("stopBoarded", { at: V.clock(at(10, 20)) }), "ఉదయం 10:20కి ఎక్కారు");
+  assert.equal(V.clock(at(14, 5)), "మధ్యాహ్నం 2:05");
+  assert.equal(V.clock(at(18, 30)), "సాయంత్రం 6:30");
+  assert.equal(V.clock(at(21, 45)), "రాత్రి 9:45");
+  V.setLanguage("kn");
+  assert.equal(V.clock(at(10, 20)), "ಬೆಳಿಗ್ಗೆ 10:20");
+  V.setLanguage("ta");
+  assert.equal(V.clock(at(19, 0)), "இரவு 7:00");
+  V.setLanguage("hi");
+  assert.equal(V.clock(at(10, 20)), "10:20 am");
+  // No word list glues a Latin am/pm to an Indian-language suffix.
+  for (const lang of ["te", "ta", "kn"]) {
+    V.setLanguage(lang);
+    for (const [k, v] of Object.entries(WORDS114[lang])) {
+      if (typeof v !== "string" || !/\{at\}[\u0900-\u0963\u0966-\u0DFF]/.test(v)) continue;
+      assert.doesNotMatch(G.w(k, { at: V.clock(at(10, 20)) }), /[ap]m[\u0900-\u0DFF]/, `${lang}.${k}`);
+    }
+  }
+  V.setLanguage("en");
+});

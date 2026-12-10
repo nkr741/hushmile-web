@@ -909,12 +909,24 @@ export function weakNear(cells, { lat, lng, points, km: atKm, aheadKm = 12 } = {
 
 // ---- The sentence (a port of lib/assurance.dart, family side) ---------------
 
-/** Same as clockFor in lib/lang.dart: AM/PM where the table says so (Telugu,
- * Tamil, Kannada), am/pm otherwise. */
+/** Night, morning, afternoon, evening in Telugu, Tamil and Kannada, whose
+ * suffixes attach to the time ("ఉదయం 10:20కి", never "10:20 amకి"; review
+ * of the story screens). Same table as lib/lang.dart. */
+export const DAY_PERIODS = { te: ["రాత్రి", "ఉదయం", "మధ్యాహ్నం", "సాయంత్రం"], ta: ["இரவு", "காலை", "மதியம்", "மாலை"], kn: ["ರಾತ್ರಿ", "ಬೆಳಿಗ್ಗೆ", "ಮಧ್ಯಾಹ್ನ", "ಸಂಜೆ"] };
+export function dayPeriodWord(hour, code) {
+  const w = DAY_PERIODS[code];
+  if (!w) return null;
+  return hour < 4 || hour >= 19 ? w[0] : hour < 12 ? w[1] : hour < 16 ? w[2] : w[3];
+}
+
+/** Same as clockFor in lib/lang.dart: the day-period word in Telugu, Tamil
+ * and Kannada, am/pm otherwise. */
 export function clock(ms) {
   const d = new Date(ms);
   const h = d.getHours() % 12 === 0 ? 12 : d.getHours() % 12;
   const pm = d.getHours() >= 12;
+  const word = dayPeriodWord(d.getHours(), lang);
+  if (word) return `${word} ${h}:${String(d.getMinutes()).padStart(2, "0")}`;
   const mark = LANGUAGE_INFO[lang]?.upperAmPm ? (pm ? "PM" : "AM") : pm ? "pm" : "am";
   return `${h}:${String(d.getMinutes()).padStart(2, "0")} ${mark}`;
 }

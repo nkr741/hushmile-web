@@ -193,7 +193,8 @@ test("Telugu and Hindi sentences, with locale times", () => {
     setLanguage("te");
     const s = viewState({ trip, spot: { km: 60, updatedAt: now - 60000, movedAt: now - 60000 }, now });
     assert.match(s.sentence, /^సమయానికే వస్తున్నారు/);
-    assert.match(clock(Date.UTC(2026, 9, 22, 10, 0)), /(am|pm)$/);
+    // Telugu writes the day-period word (review of the story screens).
+    assert.match(clock(Date.UTC(2026, 9, 22, 10, 0)), /^(రాత్రి|ఉదయం|మధ్యాహ్నం|సాయంత్రం) \d{1,2}:\d{2}$/);
     setLanguage("hi");
     const help = viewState({ trip, spot: { km: 60, updatedAt: now - 60000, checkin: "help", place: "Kodad" }, now });
     assert.equal(help.sentence, "Naveen ने Kodad पर मदद माँगी है। कृपया अभी फ़ोन करें।");
