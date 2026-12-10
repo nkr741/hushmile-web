@@ -121,3 +121,32 @@ test("story 5: the halt QR opens the name list; an expired code says so in every
   for (const l of CHECK_LANGS) assert.ok(CHECK_STRINGS[l].kOver.length > 10, l);
   assert.match(CHECK_STRINGS.en.kOver, /driver or guide/);
 });
+
+// ---- Story 6: a bill you can check
+import { slipView, slipFacts, invoiceView, dayText, timeText, stampText } from "../check.js";
+
+test("story 6: the duty slip QR opens its check; our date and time format", () => {
+  assert.deepEqual(route(`#b${STK}`), { kind: "slip", id: STK });
+  assert.equal(checkHash(`#b${STK}`), `b${STK}`);
+  assert.equal(dayText("2027-01-11"), "11 Jan 2027");
+  const at = Date.UTC(2027, 0, 11, 3, 0); // 8:30 am in India
+  assert.equal(timeText(at), "8:30\u00A0am");
+  assert.equal(stampText(at + 13 * 3600000), "11 Jan 2027, 9:30\u00A0pm");
+});
+
+test("story 6: valid and altered slips and invoices, every language", () => {
+  const slip = { state: "matches", name: "RR Travels", ref: "938C4D81", day: "2027-01-11", customer: "L. P.", vehicle: "TS09 AB 1234", driver: "Ravi", startAt: Date.UTC(2027, 0, 11, 3, 0), endAt: Date.UTC(2027, 0, 11, 5, 0), odoStart: 12000, odoEnd: 12042, km: 42, hours: 2, charges: [{ kind: "toll", amount: 120 }] };
+  for (const l of CHECK_LANGS) {
+    const t = CHECK_STRINGS[l];
+    assert.equal(slipView(t, slip).tone, "good");
+    assert.equal(slipView(t, { state: "does_not_match", reason: "trip" }).body, t.slTripBody);
+    assert.equal(slipView(t, { state: "does_not_match", reason: "changed" }).body, t.slChanged);
+    assert.equal(slipView(t, { state: "broken" }).tone, "bad");
+    assert.equal(slipView(t, { state: "unknown" }).title, t.slUnknown);
+    assert.equal(invoiceView(t, { state: "does_not_match", reason: "trip" }).body, t.invTrip);
+    const facts = slipFacts(t, slip).map(([, v]) => v);
+    assert.ok(facts.includes("11 Jan 2027") && facts.includes("8:30\u00A0am") && facts.includes("10:30\u00A0am") && facts.includes("12,000 → 12,042") && facts.includes("42 km") && facts.includes("₹120"), `${l}: ${facts}`);
+    for (const k of ["slMatches", "slChanged", "slTripBody", "slPrivacy"]) assert.doesNotMatch(t[k], /\blive\b/i);
+  }
+  assert.match(invoiceView(CHECK_STRINGS.en, { state: "matches", name: "RR Travels", number: "RR/26-27/0007", day: "2027-01-11" }).body, /11 Jan 2027/);
+});

@@ -5,6 +5,7 @@
 //   #k<tour>.<code>   back at the vehicle (self check-in at a tour halt)
 //   #q<key>           a quote from the agency
 //   #r<dropkey>       rate the trip (from the passenger's drop-off link)
+//   #b<id>            is this duty slip genuine and unchanged (1.1.4)
 // The pure rules below are exported for the tests (test/check_test.mjs).
 import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
 import { readKeys, rememberKey, PASS_KEYS, readFamilyKeys } from "./passkeys.js";
@@ -22,6 +23,7 @@ export function route(hash) {
   if ((m = /^k([0-9a-f]{32})\.([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "checkin", tour: m[1], code: m[2] };
   if ((m = /^q([A-Za-z0-9_-]{24})$/.exec(h))) return { kind: "quote", key: m[1] };
   if ((m = /^r([0-9a-f]{32})$/.exec(h))) return { kind: "rate", key: m[1] };
+  if ((m = /^b([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "slip", id: m[1] };
   return null;
 }
 
@@ -52,15 +54,55 @@ export function rupeesPlain(r) {
 
 /** Invoice state -> tone, title, body. */
 export function invoiceView(t, v) {
-  const agency = v.name || "", number = v.number || "", day = v.day || "";
+  const agency = v.name || "", number = v.number || "", day = dayText(v.day || "");
   switch (v.state) {
     case "matches": return { tone: "good", title: t.invMatches, body: t.invMatchesBody({ agency, number, day }) };
     case "corrected": return { tone: "warn", title: t.invCorrected, body: t.invCorrectedBody({ list: (v.creditNotes || []).map((c) => `${c.number} (${c.day}, ${rupees(c.amount)})`).join("; "), payable: rupees(v.payable) }) };
     case "cancelled": return { tone: "quiet", title: t.invCancelled, body: t.invCancelledBody };
-    case "does_not_match": return { tone: "bad", title: t.invNoMatch, body: v.reason === "amount" ? t.invAmount({ claimed: rupees(v.claimed), total: rupees(v.total) }) : v.reason === "missing" ? t.invMissing : t.invChanged };
+    case "does_not_match": return { tone: "bad", title: t.invNoMatch, body: v.reason === "amount" ? t.invAmount({ claimed: rupees(v.claimed), total: rupees(v.total) }) : v.reason === "missing" ? t.invMissing : v.reason === "trip" ? t.invTrip : t.invChanged };
     case "broken": return { tone: "bad", title: t.invBroken, body: t.invBrokenBody };
     default: return { tone: "bad", title: t.invUnknown, body: t.invUnknownBody };
   }
+}
+
+// 1.1.4: dates and times as everywhere in Hushmile: "11 Jan 2027", "8:30 am"
+// (India time, English month, lowercase am/pm in every language).
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function dayText(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ""));
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(ymd || "");
+}
+export function timeText(ms) {
+  if (!ms) return "";
+  const d = new Date(Number(ms) + 330 * 60000);
+  const h = d.getUTCHours(), mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${h % 12 === 0 ? 12 : h % 12}:${mm}\u00A0${h >= 12 ? "pm" : "am"}`;
+}
+export function stampText(ms) {
+  if (!ms) return "";
+  const d = new Date(Number(ms) + 330 * 60000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${timeText(ms)}`;
+}
+
+/** Duty slip state -> tone, title, body. */
+export function slipView(t, v) {
+  switch (v.state) {
+    case "matches": return { tone: "good", title: t.slMatches, body: t.slMatchesBody({ agency: v.name || "", ref: v.ref || "" }) };
+    case "does_not_match": return { tone: "bad", title: t.invNoMatch, body: v.reason === "trip" ? t.slTripBody : v.reason === "missing" ? t.slMissing : t.slChanged };
+    case "broken": return { tone: "bad", title: t.invBroken, body: t.slBrokenBody };
+    default: return { tone: "bad", title: t.slUnknown, body: t.slUnknownBody };
+  }
+}
+
+/** The facts of a sealed duty slip, label and value, in order. */
+export function slipFacts(t, v) {
+  const km = (x) => (x == null ? "–" : Number(x).toLocaleString("en-IN"));
+  const rows = [[t.slDay, dayText(v.day)], [t.slCustomer, v.customer || "–"], [t.slVehicle, v.vehicle || "–"], [t.slDriver, v.driver || "–"],
+    [t.slStart, timeText(v.startAt) || "–"], [t.slEnd, timeText(v.endAt) || "–"]];
+  if (v.odoStart != null || v.odoEnd != null) rows.push([t.slOdo, `${km(v.odoStart)} → ${km(v.odoEnd)}`]);
+  rows.push([t.slKm, `${km(v.km || 0)} km`], [t.slHours, `${Number(v.hours || 0)} h`]);
+  for (const c of v.charges || []) rows.push([t.lineKinds[c.kind] || c.kind, rupeesPlain(c.amount)]);
+  return rows;
 }
 
 /** Cab state -> tone, title, body (verdict from cabVerdict). */
@@ -142,8 +184,8 @@ if (typeof document !== "undefined") {
   let lang = pickLang((() => { try { return localStorage.getItem("hushmile-lang"); } catch { return null; } })(), navigator.languages || [navigator.language]);
   let t = CHECK_STRINGS[lang];
   const out = $("out");
-  const clock = (ms) => new Date(ms).toLocaleString(lang === "en" ? "en-IN" : `${lang}-IN`, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-  const dayOf = (ms) => new Date(ms).toLocaleDateString(lang === "en" ? "en-IN" : `${lang}-IN`, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const clock = (ms) => stampText(ms);
+  const dayOf = (ms) => stampText(ms).split(",")[0];
   const card = (v) => el("section", { class: `card ${v.tone}${v.alarm ? " alarm" : ""}`, role: v.tone === "bad" ? "alert" : "status" }, el("h2", {}, v.title), el("p", {}, v.body));
   const say = (text, tone = "quiet") => { out.replaceChildren(card({ tone, title: t.title, body: text })); };
   const failText = (r) => (r.status === 0 ? t.offline : r.status === 429 ? t.busy : t.badLink);
@@ -167,7 +209,7 @@ if (typeof document !== "undefined") {
     const parts = [card(invoiceView(t, v))];
     if (v.number) {
       const facts = el("dl", { class: "facts" },
-        el("dt", {}, t.invNumber), el("dd", {}, v.number), el("dt", {}, t.invDay), el("dd", {}, v.day || ""),
+        el("dt", {}, t.invNumber), el("dd", {}, v.number), el("dt", {}, t.invDay), el("dd", {}, dayText(v.day || "")),
         el("dt", {}, t.invBuyer), el("dd", {}, v.buyer || "–"), el("dt", {}, t.invTaxable), el("dd", {}, rupees(v.taxable)),
         el("dt", {}, t.invTax({ rate: v.rate || 0 })), el("dd", {}, rupees(v.tax)),
         ...(v.roundOff ? [el("dt", {}, t.invRoundOff), el("dd", {}, rupees(v.roundOff))] : []),
@@ -182,6 +224,25 @@ if (typeof document !== "undefined") {
       parts.push(el("form", { class: "row", onsubmit: (e) => { e.preventDefault(); const a = Number(String(input.value).replace(/[,₹\s]/g, "")); if (a > 0 && isFinite(a)) invoice(r, a); } }, el("label", { for: "amount" }, t.invAmountAsk), input, el("button", { type: "submit" }, t.invAmountCheck)));
     }
     parts.push(el("p", { class: "small" }, t.invPrivacy));
+    out.replaceChildren(...parts);
+  }
+
+  async function slip(r) {
+    say(t.loading);
+    const res = await post("/slip/verify", { id: r.id });
+    if (res.status !== 200) return say(failText(res), "bad");
+    const v = res.body;
+    document.title = t.slTitle;
+    const parts = [card(slipView(t, v))];
+    if (v.state === "matches" || v.state === "does_not_match") {
+      if (v.day) parts.push(el("dl", { class: "facts" }, ...slipFacts(t, v).flatMap(([k, x]) => [el("dt", {}, k), el("dd", {}, x)])));
+      parts.push(el("p", { class: "small" }, v.signed ? t.slSigned({ name: v.signer || "", time: stampText(v.signedAt) }) : t.slNotSigned));
+      if (v.signedLater) parts.push(el("p", { class: "small" }, t.slSignedLater({ time: stampText(v.signedLater) })));
+      const sig = await checkSignature(v);
+      if (sig != null) parts.push(el("p", { class: sig ? "small good" : "small bad" }, sig ? t.invSigOk : t.invSigBad));
+      if (v.invoice && v.invoice.id) parts.push(el("div", { class: "links" }, el("a", { class: "btn", href: `#i${v.invoice.id}` }, t.slInvoice({ number: v.invoice.number || "" }))));
+    }
+    parts.push(el("p", { class: "small" }, t.slPrivacy));
     out.replaceChildren(...parts);
   }
 
@@ -309,6 +370,7 @@ if (typeof document !== "undefined") {
     if (r.kind === "cab") return cab(r);
     if (r.kind === "checkin") return checkin(r);
     if (r.kind === "quote") return quote(r);
+    if (r.kind === "slip") return slip(r);
     return rate(r);
   }
   langPicker();

@@ -40,5 +40,5 @@ export function rememberFamilyKey(store, key) {
 /** Hashes that open check.html instead of the journey page. */
 export function checkHash(hash) {
   const h = String(hash || "").replace(/^#/, "");
-  return /^(i[A-Za-z0-9_-]{22}|c[A-Za-z0-9_-]{22}(?:\.[A-Za-z0-9_-]{16})?|k[0-9a-f]{32}\.[A-Za-z0-9_-]{22}|q[A-Za-z0-9_-]{24}|r[0-9a-f]{32})$/.test(h) ? h : "";
+  return /^(i[A-Za-z0-9_-]{22}|c[A-Za-z0-9_-]{22}(?:\.[A-Za-z0-9_-]{16})?|k[0-9a-f]{32}\.[A-Za-z0-9_-]{22}|q[A-Za-z0-9_-]{24}|r[0-9a-f]{32}|b[A-Za-z0-9_-]{22})$/.test(h) ? h : "";
 }
