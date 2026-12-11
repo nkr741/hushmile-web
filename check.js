@@ -1,12 +1,15 @@
 // Hushmile 1.1.3 public checks, no sign-in (watch.hushmile.com/check.html):
 //   #i<id>            is this invoice genuine and unchanged (with the amount on the paper)
-//   #c<sticker>       is this my cab (vehicle sticker; distance worked out in this browser)
+//   #c<sticker>[.sig] is this my cab (vehicle sticker; distance worked out in this browser).
+//                     The 1.1.4 windshield QR is watch.hushmile.com/v?t=<sticker>.<sig> (v.html moves it here).
 //   #k<tour>.<code>   back at the vehicle (self check-in at a tour halt)
 //   #q<key>           a quote from the agency
 //   #r<dropkey>       rate the trip (from the passenger's drop-off link)
+//   #b<id>            is this duty slip genuine and unchanged (1.1.4)
 // The pure rules below are exported for the tests (test/check_test.mjs).
 import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
-import { readKeys, rememberKey, PASS_KEYS } from "./passkeys.js";
+import { readKeys, rememberKey, PASS_KEYS, readFamilyKeys } from "./passkeys.js";
+import { plateText } from "./plate.js";
 export { readKeys, rememberKey, PASS_KEYS };
 
 export const API = "https://api.hushmile.com/v1";
@@ -17,10 +20,11 @@ export function route(hash) {
   const h = String(hash || "").replace(/^#/, "");
   let m;
   if ((m = /^i([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "invoice", id: m[1] };
-  if ((m = /^c([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "cab", sticker: m[1] };
+  if ((m = /^c([A-Za-z0-9_-]{22}(?:\.[A-Za-z0-9_-]{16})?)$/.exec(h))) return { kind: "cab", sticker: m[1] };
   if ((m = /^k([0-9a-f]{32})\.([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "checkin", tour: m[1], code: m[2] };
   if ((m = /^q([A-Za-z0-9_-]{24})$/.exec(h))) return { kind: "quote", key: m[1] };
   if ((m = /^r([0-9a-f]{32})$/.exec(h))) return { kind: "rate", key: m[1] };
+  if ((m = /^b([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "slip", id: m[1] };
   return null;
 }
 
@@ -51,27 +55,82 @@ export function rupeesPlain(r) {
 
 /** Invoice state -> tone, title, body. */
 export function invoiceView(t, v) {
-  const agency = v.name || "", number = v.number || "", day = v.day || "";
+  const agency = v.name || "", number = v.number || "", day = dayText(v.day || "");
   switch (v.state) {
     case "matches": return { tone: "good", title: t.invMatches, body: t.invMatchesBody({ agency, number, day }) };
     case "corrected": return { tone: "warn", title: t.invCorrected, body: t.invCorrectedBody({ list: (v.creditNotes || []).map((c) => `${c.number} (${c.day}, ${rupees(c.amount)})`).join("; "), payable: rupees(v.payable) }) };
     case "cancelled": return { tone: "quiet", title: t.invCancelled, body: t.invCancelledBody };
-    case "does_not_match": return { tone: "bad", title: t.invNoMatch, body: v.reason === "amount" ? t.invAmount({ claimed: rupees(v.claimed), total: rupees(v.total) }) : v.reason === "missing" ? t.invMissing : t.invChanged };
+    case "does_not_match": return { tone: "bad", title: t.invNoMatch, body: v.reason === "amount" ? t.invAmount({ claimed: rupees(v.claimed), total: rupees(v.total) }) : v.reason === "missing" ? t.invMissing : v.reason === "trip" ? t.invTrip : t.invChanged };
     case "broken": return { tone: "bad", title: t.invBroken, body: t.invBrokenBody };
     default: return { tone: "bad", title: t.invUnknown, body: t.invUnknownBody };
   }
 }
 
+// 1.1.4: dates and times as everywhere in Hushmile: "11 Jan 2027", "8:30 am"
+// (India time, English month, lowercase am/pm in every language).
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function dayText(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ""));
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(ymd || "");
+}
+export function timeText(ms) {
+  if (!ms) return "";
+  const d = new Date(Number(ms) + 330 * 60000);
+  const h = d.getUTCHours(), mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${h % 12 === 0 ? 12 : h % 12}:${mm}\u00A0${h >= 12 ? "pm" : "am"}`;
+}
+export function stampText(ms) {
+  if (!ms) return "";
+  const d = new Date(Number(ms) + 330 * 60000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${timeText(ms)}`;
+}
+
+/** Duty slip state -> tone, title, body. */
+export function slipView(t, v) {
+  switch (v.state) {
+    case "matches": return { tone: "good", title: t.slMatches, body: t.slMatchesBody({ agency: v.name || "", ref: v.ref || "" }) };
+    case "does_not_match": return { tone: "bad", title: t.invNoMatch, body: v.reason === "trip" ? t.slTripBody : v.reason === "missing" ? t.slMissing : t.slChanged };
+    case "broken": return { tone: "bad", title: t.invBroken, body: t.slBrokenBody };
+    default: return { tone: "bad", title: t.slUnknown, body: t.slUnknownBody };
+  }
+}
+
+/** The facts of a sealed duty slip, label and value, in order. */
+export function slipFacts(t, v) {
+  const km = (x) => (x == null ? "–" : Number(x).toLocaleString("en-IN"));
+  const rows = [[t.slDay, dayText(v.day)], [t.slCustomer, v.customer || "–"], [t.slVehicle, plateText(v.vehicle) || "–"], [t.slDriver, v.driver || "–"],
+    [t.slStart, timeText(v.startAt) || "–"], [t.slEnd, timeText(v.endAt) || "–"]];
+  if (v.odoStart != null || v.odoEnd != null) rows.push([t.slOdo, `${km(v.odoStart)} → ${km(v.odoEnd)}`]);
+  rows.push([t.slKm, `${km(v.km || 0)} km`], [t.slHours, `${Number(v.hours || 0)} h`]);
+  for (const c of v.charges || []) rows.push([t.lineKinds[c.kind] || c.kind, rupeesPlain(c.amount)]);
+  return rows;
+}
+
 /** Cab state -> tone, title, body (verdict from cabVerdict). */
 export function cabView(t, v, verdict, m) {
-  const plate = v.plate || "", driver = v.driver || "";
+  const plate = plateText(v.plate), driver = v.driver || "";
   if (v.state === "unknown") return { tone: "bad", title: t.cabUnknown, body: t.cabUnknownBody, alarm: true };
   if (v.state === "registered") return { tone: "quiet", title: t.cabRegistered({ plate }), body: t.cabRegisteredBody({ agency: v.agency || "" }) };
-  if (v.state === "red") return { tone: "bad", title: t.cabRed, body: t.cabRedBody({ plate, booked: (v.booked || []).join(", ") }), alarm: true };
+  if (v.state === "red") return { tone: "bad", title: t.cabRed, body: t.cabRedBody({ plate, booked: (v.booked || []).map(plateText).join(", ") }), alarm: true };
   if (v.state === "amber") return { tone: "warn", title: t.cabAmber, body: t.cabOffline({ plate, driver }) };
   if (verdict === "green") return { tone: "good", title: t.cabGreen, body: t.cabGreenBody({ plate, driver, ref: v.ref || "" }) };
   if (verdict === "red") return { tone: "bad", title: t.cabRed, body: t.cabFar({ plate, metres: Math.round(m) }), alarm: true };
   return { tone: "warn", title: t.cabAmber, body: t.cabNoLoc({ plate, driver }) };
+}
+
+/** 1.1.4: what anyone at the windshield sees about the vehicle now. */
+export function cabNowText(t, v) {
+  const n = v.now || {};
+  if (!n.active) return t.cabNowIdle;
+  return n.state === "to_pickup" ? t.cabNowPickup({ driver: n.driver || "" }) : t.cabNowTrip({ driver: n.driver || "" });
+}
+
+/** 1.1.4: the family's trip link held in this browser, if any. */
+export function cabFamilyView(t, v) {
+  const plate = plateText(v.plate);
+  if (v.family === "match") return { tone: "good", title: t.cabFamMatch, body: t.cabFamMatchBody({ plate }) };
+  if (v.family === "other") return { tone: "bad", title: t.cabFamOther, body: t.cabFamOtherBody({ plate, booked: (v.familyBooked || []).map(plateText).join(", ") }), alarm: true };
+  return null;
 }
 
 export function pickLang(saved, prefs) {
@@ -126,8 +185,8 @@ if (typeof document !== "undefined") {
   let lang = pickLang((() => { try { return localStorage.getItem("hushmile-lang"); } catch { return null; } })(), navigator.languages || [navigator.language]);
   let t = CHECK_STRINGS[lang];
   const out = $("out");
-  const clock = (ms) => new Date(ms).toLocaleString(lang === "en" ? "en-IN" : `${lang}-IN`, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-  const dayOf = (ms) => new Date(ms).toLocaleDateString(lang === "en" ? "en-IN" : `${lang}-IN`, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const clock = (ms) => stampText(ms);
+  const dayOf = (ms) => stampText(ms).split(",")[0];
   const card = (v) => el("section", { class: `card ${v.tone}${v.alarm ? " alarm" : ""}`, role: v.tone === "bad" ? "alert" : "status" }, el("h2", {}, v.title), el("p", {}, v.body));
   const say = (text, tone = "quiet") => { out.replaceChildren(card({ tone, title: t.title, body: text })); };
   const failText = (r) => (r.status === 0 ? t.offline : r.status === 429 ? t.busy : t.badLink);
@@ -151,7 +210,7 @@ if (typeof document !== "undefined") {
     const parts = [card(invoiceView(t, v))];
     if (v.number) {
       const facts = el("dl", { class: "facts" },
-        el("dt", {}, t.invNumber), el("dd", {}, v.number), el("dt", {}, t.invDay), el("dd", {}, v.day || ""),
+        el("dt", {}, t.invNumber), el("dd", {}, v.number), el("dt", {}, t.invDay), el("dd", {}, dayText(v.day || "")),
         el("dt", {}, t.invBuyer), el("dd", {}, v.buyer || "–"), el("dt", {}, t.invTaxable), el("dd", {}, rupees(v.taxable)),
         el("dt", {}, t.invTax({ rate: v.rate || 0 })), el("dd", {}, rupees(v.tax)),
         ...(v.roundOff ? [el("dt", {}, t.invRoundOff), el("dd", {}, rupees(v.roundOff))] : []),
@@ -169,19 +228,44 @@ if (typeof document !== "undefined") {
     out.replaceChildren(...parts);
   }
 
+  async function slip(r) {
+    say(t.loading);
+    const res = await post("/slip/verify", { id: r.id });
+    if (res.status !== 200) return say(failText(res), "bad");
+    const v = res.body;
+    document.title = t.slTitle;
+    const parts = [card(slipView(t, v))];
+    if (v.state === "matches" || v.state === "does_not_match") {
+      if (v.day) parts.push(el("dl", { class: "facts" }, ...slipFacts(t, v).flatMap(([k, x]) => [el("dt", {}, k), el("dd", {}, x)])));
+      parts.push(el("p", { class: "small" }, v.signed ? t.slSigned({ name: v.signer || "", time: stampText(v.signedAt) }) : t.slNotSigned));
+      if (v.signedLater) parts.push(el("p", { class: "small" }, t.slSignedLater({ time: stampText(v.signedLater) })));
+      const sig = await checkSignature(v);
+      if (sig != null) parts.push(el("p", { class: sig ? "small good" : "small bad" }, sig ? t.invSigOk : t.invSigBad));
+      if (v.invoice && v.invoice.id) parts.push(el("div", { class: "links" }, el("a", { class: "btn", href: `#i${v.invoice.id}` }, t.slInvoice({ number: v.invoice.number || "" }))));
+    }
+    parts.push(el("p", { class: "small" }, t.slPrivacy));
+    out.replaceChildren(...parts);
+  }
+
   async function cab(r) {
     say(t.loading);
-    const res = await post("/cab/check", { sticker: r.sticker, keys: readKeys(localStorage) });
+    const res = await post("/cab/check", { sticker: r.sticker, keys: readKeys(localStorage), family: readFamilyKeys(localStorage) });
     if (res.status !== 200) return say(failText(res), "bad");
     const v = res.body;
     document.title = t.cabTitle;
     const paint = (verdict, m) => {
-      const view = cabView(t, v, verdict, m);
+      const fam = cabFamilyView(t, v);
+      const own = cabView(t, v, verdict, m);
+      // A family link wins over "registered"; a passenger link keeps its own verdict.
+      const view = fam && (v.state === "registered" || fam.alarm) ? fam : own;
       const parts = [card(view)];
+      if (view !== own && v.state !== "registered") parts.push(card(own));
+      else if (fam && view !== fam) parts.push(card(fam));
+      if (v.state !== "unknown") parts.push(el("p", { class: "now" }, cabNowText(t, v)));
       if (verdict === "green" && v.licenceSeen) parts.push(el("p", { class: "small" }, t.cabLicence({ day: v.licenceSeen })));
       const links = el("div", { class: "links" });
       if (v.office) links.append(el("a", { href: `tel:${String(v.office).replace(/[^0-9+]/g, "")}`, class: "btn" }, t.cabCallOffice));
-      if (view.alarm && navigator.share) links.append(el("button", { type: "button", onclick: () => navigator.share({ text: t.cabTellText({ plate: v.plate || "", time: clock(Date.now()) }) }).catch(() => {}) }, t.cabTellFamily));
+      if (view.alarm && navigator.share) links.append(el("button", { type: "button", onclick: () => navigator.share({ text: t.cabTellText({ plate: plateText(v.plate), time: clock(Date.now()) }) }).catch(() => {}) }, t.cabTellFamily));
       if (links.childElementCount) parts.push(links);
       if (v.state === "check_distance" && verdict === "amber" && navigator.geolocation) parts.push(el("button", { type: "button", onclick: locate }, t.cabAllow), el("p", { class: "small" }, t.cabLocNote));
       out.replaceChildren(...parts);
@@ -287,6 +371,7 @@ if (typeof document !== "undefined") {
     if (r.kind === "cab") return cab(r);
     if (r.kind === "checkin") return checkin(r);
     if (r.kind === "quote") return quote(r);
+    if (r.kind === "slip") return slip(r);
     return rate(r);
   }
   langPicker();

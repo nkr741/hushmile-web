@@ -1,8 +1,9 @@
 import { createMap } from "./map-view.js";
 import { mapConfig } from "./map-config.js";
 import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, openDropFile, photoKey, tripCard, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
-import { checkHash, rememberKey } from "./passkeys.js";
+import { checkHash, rememberKey, rememberFamilyKey } from "./passkeys.js";
 import { CHECK_STRINGS } from "./check-i18n.js";
+import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114, cabLines, quietView, enquiryProblem, sendEnquiry } from "./gaps114.js";
 import { LANGUAGE_INFO } from "./i18n.js";
 
 const bands = { calm: "toneCalm", checkin: "toneCheckin", help: "toneHelp", quiet: "toneQuiet" };
@@ -278,6 +279,7 @@ async function readOnce(code) {
   try {
     // With the key from the link; a code-only link asks the server for it.
     const state = await load(code, globalThis.fetch, Date.now(), currentKey || undefined);
+    if (passStopped()) return showPassStopped();
     if (!state) {
       show({ tone: "quiet", sentence: t.codeNotOpen(), lastUpdate: null, kmLeft: null, battery: null });
       return;
@@ -383,6 +385,183 @@ function startDrop(key) {
   }, DROP_EVERY_MS);
 }
 
+// ---- Family pass (app 1.1.4, API 1.6.9) ------------------------------------
+// Until when the link works; turned off or ended stops the trip on this page.
+// Browser alerts (opt-in), the night check-in and stop times ride on it.
+let familyKey = null;
+let familyTimer = null;
+let lastPass = null;
+let alertsState = "";
+const passStopped = () => !!familyKey && !!lastPass && (lastPass.state === "off" || lastPass.state === "expired");
+
+function showPassStopped() {
+  paintAgain(lastPass);
+  clearInterval(timer);
+  for (const s of streams) s.close();
+  streams = [];
+  streamFor = "";
+  current = null;
+  for (const id of ["map-box", "help", "sos", "trip", "night", "stops", "pass"]) $(id).hidden = true;
+  show({ tone: "quiet", sentence: passLine(lastPass), lastUpdate: null, kmLeft: null, battery: null, waiting: true });
+}
+
+function paintFamily() {
+  const box = $("pass");
+  const pass = familyKey ? lastPass : null;
+  box.hidden = !pass || pass.state === "unknown";
+  $("night").hidden = true;
+  $("stops").hidden = true;
+  paintAgain(pass);
+  if (box.hidden) return;
+  if (passStopped()) return showPassStopped();
+  $("pass-line").textContent = passLine(pass);
+  // App 1.1.4 story items 1 and 2: who drives now, and an honest line about
+  // the last update ("No update for 25 min" in amber once it is silent).
+  const cab = cabLines(pass);
+  $("cab-line").hidden = !cab;
+  $("cab-changed").hidden = !cab || !cab.changed;
+  if (cab) { $("cab-line").textContent = cab.now; $("cab-changed").textContent = cab.changed; }
+  const quiet = quietView(pass, Date.now(), passReadAt);
+  $("quiet").hidden = !quiet || !quiet.quiet;
+  $("heard-line").hidden = !quiet || quiet.quiet;
+  if (quiet && quiet.quiet) { $("quiet-title").textContent = quiet.title; $("quiet-body").textContent = quiet.body; }
+  else if (quiet) $("heard-line").textContent = quiet.title;
+  // Browser alerts: only when the server has them set up.
+  const support = pushSupport();
+  const alerts = $("alerts");
+  alerts.hidden = !pass.push || support === "no";
+  if (!alerts.hidden) {
+    $("alerts-hint").textContent = support === "ios" ? w114("alertsIos") : w114("alertsHint");
+    const btn = $("alerts-btn");
+    btn.hidden = support !== "ok";
+    btn.textContent = alertsState === "on" ? w114("alertsOff") : w114("alertsOn");
+    const note = { on: w114("alertsDone"), blocked: w114("alertsBlocked"), fail: w114("alertsFail") }[alertsState] || "";
+    $("alerts-note").textContent = note;
+    $("alerts-note").hidden = !note;
+  }
+  const night = nightView(pass.night);
+  $("night").hidden = !night;
+  if (night) {
+    $("night-title").textContent = night.title;
+    $("night-line").textContent = night.line;
+    $("night-btn").hidden = !night.button;
+    $("night-btn").textContent = w114("checkinBtn");
+  }
+  const lines = stopLines(pass.stops || []);
+  $("stops").hidden = !lines.length;
+  $("stops-title").textContent = w114("stopsTitle");
+  $("stops-list").replaceChildren(...lines.map((l) => {
+    const li = document.createElement("li");
+    li.className = l.done ? "done" : "";
+    li.append(Object.assign(document.createElement("span"), { textContent: l.name }), Object.assign(document.createElement("span"), { className: "small", textContent: l.when }));
+    return li;
+  }));
+}
+
+// App 1.1.4 story item 3: "Book with {agency} again" after the arrival (no
+// sign-in; the family link is the key; a hidden field catches robots).
+let passReadAt = Date.now();
+let againOpen = false;
+function todayYmd() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function paintAgain(pass) {
+  const ag = pass && pass.state !== "off" && pass.bookAgain;
+  $("again").hidden = !ag;
+  if (!ag) return;
+  $("again-title").textContent = w114("againTitle");
+  $("again-intro").textContent = w114("againIntro", { agency: ag.agency });
+  $("again-btn").textContent = w114("againBtn", { agency: ag.agency });
+  $("again-btn").hidden = againOpen;
+  $("again-form").hidden = !againOpen;
+  for (const [id, key] of [["ag-name-l", "fName"], ["ag-phone-l", "fPhone"], ["ag-from-l", "fFrom"], ["ag-to-l", "fTo"], ["ag-date-l", "fDate"], ["ag-pax-l", "fPax"], ["ag-send", "fSend"]]) $(id).textContent = w114(key);
+  $("ag-date").min = todayYmd();
+}
+$("again-btn").addEventListener("click", () => { againOpen = true; paintAgain(lastPass); $("ag-name").focus(); });
+$("again-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = { name: $("ag-name").value, phone: $("ag-phone").value, from: $("ag-from").value, to: $("ag-to").value, date: $("ag-date").value, pax: Number($("ag-pax").value), website: $("ag-website").value };
+  const note = $("ag-note");
+  const problem = enquiryProblem(f, todayYmd());
+  note.hidden = false;
+  if (problem) { note.textContent = problem; return; }
+  $("ag-send").disabled = true;
+  const res = await sendEnquiry(familyKey, f);
+  $("ag-send").disabled = res === "sent";
+  const agency = lastPass && lastPass.bookAgain ? lastPass.bookAgain.agency : "";
+  note.textContent = res === "sent" ? w114("fSent", { agency }) : res === "busy" ? w114("fBusy") : res === "check" ? w114("fCheck") : w114("fFail");
+});
+
+async function refreshFamily() {
+  if (!familyKey) return;
+  const asked = familyKey;
+  const got = await readPass(asked);
+  if (asked !== familyKey) return;
+  if (got) { lastPass = got; passReadAt = Date.now(); }
+  paintFamily();
+  if (passStopped()) clearInterval(familyTimer);
+}
+
+async function swReg(create) {
+  if (!navigator.serviceWorker) return null;
+  try {
+    const have = await navigator.serviceWorker.getRegistration("./");
+    if (have || !create) return have || null;
+    await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    return await navigator.serviceWorker.ready;
+  } catch {
+    return null;
+  }
+}
+
+function startFamily(key) {
+  clearInterval(familyTimer);
+  familyKey = key || null;
+  if (familyKey) { try { rememberFamilyKey(localStorage, familyKey); } catch {} }
+  lastPass = null;
+  alertsState = "";
+  paintFamily();
+  if (!familyKey) return;
+  refreshFamily();
+  familyTimer = setInterval(() => { if (!document.hidden) refreshFamily(); }, PASS_EVERY_MS);
+  // Alerts already on in this browser (from an earlier visit).
+  swReg(false).then(async (reg) => {
+    const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
+    if (sub && alertsState === "") { alertsState = "on"; paintFamily(); }
+  });
+}
+
+$("alerts-btn").addEventListener("click", async () => {
+  const btn = $("alerts-btn");
+  btn.disabled = true;
+  if (alertsState === "on") {
+    const reg = await swReg(false);
+    if (reg) await alertsOff(familyKey, { reg });
+    alertsState = "";
+  } else {
+    const reg = await swReg(true);
+    alertsState = reg ? await alertsOn(familyKey, { reg, askPermission: () => Notification.requestPermission() }) : "fail";
+    if (alertsState === "on") {
+      // The alert opens this trip's page again (sw.js reads it from here).
+      try { await (await caches.open("hushmile-alert-link")).put("/__hm-alert-link", new Response(location.href)); } catch {}
+    }
+  }
+  btn.disabled = false;
+  paintFamily();
+});
+
+$("night-btn").addEventListener("click", async () => {
+  const btn = $("night-btn");
+  btn.disabled = true;
+  const night = await sendCheckin(familyKey);
+  btn.disabled = false;
+  $("night-note").hidden = !!night;
+  $("night-note").textContent = night ? "" : w114("checkinFail");
+  if (night && lastPass) lastPass = { ...lastPass, night };
+  paintFamily();
+});
+
 // The passenger's drop-off page (#d<key>, from the drop_code WhatsApp
 // message): only the code card, no journey to open or poll.
 function startDropOnly(drop) {
@@ -400,7 +579,10 @@ function startDropOnly(drop) {
 function start(input) {
   const check = checkHash(input);
   if (check) { location.replace(`./check.html#${check}`); return; }
-  const { code: shown, key, drop } = readInput(input);
+  // API 1.6.9: a duty slip to sign (#s<key>) or a client statement (#c<key>).
+  const page = pageFor(input);
+  if (page) { location.replace(page); return; }
+  const { code: shown, key, drop, family } = readInput(input);
   if (!shown && drop) return startDropOnly(drop);
   if (bareCode(shown).length !== 8) return;
   if (shown !== current) {
@@ -410,8 +592,9 @@ function start(input) {
   currentKey = key;
   $("code").value = shown;
   if (drop !== dropKey) startDrop(drop);
-  // Keep the link key (and a drop-off code key) in the address.
-  const hash = (key ? `${shown}.${linkKeyText(key)}` : shown) + (drop ? `.d${drop}` : "");
+  if ((family || null) !== familyKey) startFamily(family);
+  // Keep the link key (and a drop-off code key, and the family pass) in the address.
+  const hash = (key ? `${shown}.${linkKeyText(key)}` : shown) + (drop ? `.d${drop}` : "") + (family ? `.f${family}` : "");
   if (location.hash.slice(1) !== hash) history.replaceState(null, "", `#${hash}`);
   $("enter").hidden = true;
   $("status").hidden = false;
@@ -474,6 +657,7 @@ $("lang").addEventListener("change", () => {
   setLanguage(pickLanguage(choice === "system" ? null : choice, navigator.languages || [navigator.language]));
   paintPage();
   paintDrop();
+  paintFamily();
   if (current) refresh(current);
   else if (dropKey && location.hash.slice(1) === `d${dropKey}`) $("sentence").textContent = t.webDropOnly();
   else if (!shownState) showEnter();

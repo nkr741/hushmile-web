@@ -139,6 +139,8 @@ export function linkKeyFromText(text) {
  * A travel desk passenger link may also carry a drop-off code key
  * ("#ABCD-EFGH.d<32 hex>", app 1.1.1): then {code, key, drop}. An older page
  * reads only the code before the first dot, so such a link still opens.
+ * From app 1.1.4 a company trip link also carries the family pass
+ * (".f<32 hex>", API 1.6.9), in any order with ".d": then {..., family}.
  */
 export function readInput(raw) {
   let text = String(raw || "").trim();
@@ -152,12 +154,17 @@ export function readInput(raw) {
   const code = shownCode(parts[0]);
   let key = null;
   let drop = null;
+  let family = null;
   for (const part of parts.slice(1)) {
     const d = /^d([0-9a-f]{32})$/i.exec(part.trim());
+    const f = /^f([0-9a-f]{32})$/i.exec(part.trim());
     if (d) drop = d[1].toLowerCase();
+    else if (f) family = f[1].toLowerCase();
     else key ??= linkKeyFromText(part);
   }
-  return drop ? { code, key, drop } : { code, key };
+  const out = drop ? { code, key, drop } : { code, key };
+  if (family) out.family = family;
+  return out;
 }
 
 // ---- Drop-off code (travel desk passengers, API 1.5.17) ---------------------
@@ -902,12 +909,24 @@ export function weakNear(cells, { lat, lng, points, km: atKm, aheadKm = 12 } = {
 
 // ---- The sentence (a port of lib/assurance.dart, family side) ---------------
 
-/** Same as clockFor in lib/lang.dart: AM/PM where the table says so (Telugu,
- * Tamil, Kannada), am/pm otherwise. */
+/** Night, morning, afternoon, evening in Telugu, Tamil and Kannada, whose
+ * suffixes attach to the time ("ఉదయం 10:20కి", never "10:20 amకి"; review
+ * of the story screens). Same table as lib/lang.dart. */
+export const DAY_PERIODS = { te: ["రాత్రి", "ఉదయం", "మధ్యాహ్నం", "సాయంత్రం"], ta: ["இரவு", "காலை", "மதியம்", "மாலை"], kn: ["ರಾತ್ರಿ", "ಬೆಳಿಗ್ಗೆ", "ಮಧ್ಯಾಹ್ನ", "ಸಂಜೆ"] };
+export function dayPeriodWord(hour, code) {
+  const w = DAY_PERIODS[code];
+  if (!w) return null;
+  return hour < 4 || hour >= 19 ? w[0] : hour < 12 ? w[1] : hour < 16 ? w[2] : w[3];
+}
+
+/** Same as clockFor in lib/lang.dart: the day-period word in Telugu, Tamil
+ * and Kannada, am/pm otherwise. */
 export function clock(ms) {
   const d = new Date(ms);
   const h = d.getHours() % 12 === 0 ? 12 : d.getHours() % 12;
   const pm = d.getHours() >= 12;
+  const word = dayPeriodWord(d.getHours(), lang);
+  if (word) return `${word} ${h}:${String(d.getMinutes()).padStart(2, "0")}`;
   const mark = LANGUAGE_INFO[lang]?.upperAmPm ? (pm ? "PM" : "AM") : pm ? "pm" : "am";
   return `${h}:${String(d.getMinutes()).padStart(2, "0")} ${mark}`;
 }

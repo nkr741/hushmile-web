@@ -19,8 +19,26 @@ export function rememberKey(store, key) {
   return list;
 }
 
+// 1.1.4: the family links this browser opened (the windshield QR says whether
+// a cab is the one on that trip). The same rules: newest first, at most 5.
+export const FAMILY_KEYS = "hushmile-family-keys";
+
+export function readFamilyKeys(store) {
+  try {
+    const v = JSON.parse(store.getItem(FAMILY_KEYS) || "[]");
+    return Array.isArray(v) ? v.filter((k) => shape.test(k)).slice(0, PASS_KEYS_MAX) : [];
+  } catch { return []; }
+}
+
+export function rememberFamilyKey(store, key) {
+  if (!shape.test(String(key || ""))) return readFamilyKeys(store);
+  const list = [key, ...readFamilyKeys(store).filter((k) => k !== key)].slice(0, PASS_KEYS_MAX);
+  try { store.setItem(FAMILY_KEYS, JSON.stringify(list)); } catch {}
+  return list;
+}
+
 /** Hashes that open check.html instead of the journey page. */
 export function checkHash(hash) {
   const h = String(hash || "").replace(/^#/, "");
-  return /^(i[A-Za-z0-9_-]{22}|c[A-Za-z0-9_-]{22}|k[0-9a-f]{32}\.[A-Za-z0-9_-]{22}|q[A-Za-z0-9_-]{24}|r[0-9a-f]{32})$/.test(h) ? h : "";
+  return /^(i[A-Za-z0-9_-]{22}|c[A-Za-z0-9_-]{22}(?:\.[A-Za-z0-9_-]{16})?|k[0-9a-f]{32}\.[A-Za-z0-9_-]{22}|q[A-Za-z0-9_-]{24}|r[0-9a-f]{32}|b[A-Za-z0-9_-]{22})$/.test(h) ? h : "";
 }

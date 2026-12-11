@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.hushmile.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./page114.css">
+  <title>Hushmile · Duty slip</title>
+</head>
+<body>
+  <main>
+    <header><div class="mark" aria-hidden="true">H</div><h1 id="title">Duty slip</h1><label><span id="lang-label" class="muted">Language</span> <select id="lang"></select></label></header>
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+    <section id="slip" class="card" hidden>
+      <h2 id="company"></h2>
+      <p id="lead" class="muted"></p>
+      <dl id="facts" class="facts"></dl>
+    </section>
+    <section id="signing" class="card" hidden>
+      <label for="name" id="name-label">Your name</label>
+      <input id="name" autocomplete="name" maxlength="60">
+      <p id="pad-label" class="pad-label">Sign here</p>
+      <canvas id="pad" class="pad" aria-labelledby="pad-label"></canvas>
+      <div class="row"><button type="button" id="clear" class="quiet">Clear</button><button type="button" id="sign">Sign</button></div>
+      <p id="no-photo" class="muted"></p>
+    </section>
+    <section id="done" class="card" hidden><p id="signed" class="msg good"></p><canvas id="shown" class="pad" aria-hidden="true"></canvas></section>
+    <p class="muted"><a id="privacy" href="./privacy.html">Privacy</a></p>
+  </main>
+  <script type="module" src="./sign.js"></script>
+</body>
+</html>
