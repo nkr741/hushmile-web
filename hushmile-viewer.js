@@ -1151,6 +1151,7 @@ export function agencyCard(spot) {
   const place = pu ? s(pu.l, 80) : "";
   if (!name && !phone && !ref && !okPin) return null;
   return {
+    name,
     booked: name ? t.webAgBooked({ agency: name }) : "",
     ref: ref ? t.webAgRef({ ref }) : "",
     call: phone.replace(/[^0-9]/g, "").length >= 6 ? { label: t.webAgCall(), href: dialUrl(phone) } : null,
@@ -1378,13 +1379,22 @@ export function endSentence(spot, trip, name, to) {
   return { arrived: false, sentence: t.endedAtTime({ name, time: clock(at) }) };
 }
 
+/** When the trip ended at the destination: the end time the phone sent,
+ * else its last update; null when neither is known. */
+export function arrivalAt(spot) {
+  if (!spot) return null;
+  for (const v of [spot.endAt, spot.at, spot.updatedAt]) if (typeof v === "number" && v > 0) return v;
+  return null;
+}
+
 export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = false, weak = null }) {
   const name = trip ? trip.name : t.webDriver();
   const to = trip ? trip.to : t.webDestination();
   if (!spot || typeof spot.km !== "number") {
     if (closedTrip || (spot && spot.revoked)) {
       const end = spot ? endSentence(spot, trip, name, to) : { arrived: false, sentence: t.webEnded() };
-      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", arrived: end.arrived, sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false };
+      const ending = end.arrived ? { arrivedAt: arrivalAt(spot), arrivedName: name, arrivedTo: to } : {};
+      return { title: end.arrived ? "Arrived safely" : "Tracking stopped", tone: end.arrived ? "calm" : "quiet", arrived: end.arrived, sentence: end.sentence, lastUpdate: null, kmLeft: null, battery: null, charging: false, ...ending };
     }
     // UX-03: a grey waiting card until the first update arrives.
     return { title: "Waiting for a location", tone: "quiet", sentence: t.stWaiting(), body: t.waitingFirstBody(), waiting: true, lastUpdate: null, kmLeft: trip ? trip.totalKm : null, battery: null, charging: false };
@@ -1405,7 +1415,7 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     // App 1.1.2: the family sees "Reached destination" at once (state.arrived).
-    return end.arrived ? { ...out("Arrived safely", "calm", end.sentence), arrived: true } : out("Tracking stopped", "quiet", end.sentence);
+    return end.arrived ? { ...out("Arrived safely", "calm", end.sentence), arrived: true, arrivedAt: arrivalAt(spot), arrivedName: name, arrivedTo: to } : out("Tracking stopped", "quiet", end.sentence);
   }
   if (spot.checkin === "help" || (spot.sos === true && spot.checkin !== "safe")) return out("Needs help", "help", place ? t.jsHelpAt({ name, place }) : t.jsHelp({ name }));
   if (spot.paused) return out("Sharing paused", "quiet", t.jsPaused({ name }));

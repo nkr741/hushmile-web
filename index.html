@@ -87,18 +87,35 @@
     .pass-line { margin: 0; font-weight: 600; } #alerts button, #night button { margin-top: 10px; } #pass [hidden], #night [hidden] { display: none; }
     .stops-list li { flex-wrap: wrap; } .stops-list li.done span:first-child::after { content: " ✓"; color: var(--calm); } #pass .small, #night .small, #stops .small { color: var(--muted); font-size: .9rem; }
     #not-from-phone { color: var(--muted); font-size: .9rem; margin-top: 8px; }
+    /* 13 Dec 2026: the reached-safe ending, the office call button, the agency name and the footer. */
+    .stone.reached { --tone-g: var(--calm-g); max-width: 62%; min-width: 128px; border-color: var(--calm-g); background: color-mix(in srgb, var(--calm-g) 12%, var(--stone)); animation: hm-reached .6s cubic-bezier(.2,.9,.3,1.2) both; }
+    .stone.reached b { color: var(--calm); font-size: 2.3rem; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+    .stone.reached span { order: -1; color: var(--calm); margin-bottom: 4px; text-align: center; }
+    @keyframes hm-reached { from { opacity: 0; transform: translateY(8px) scale(.88); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .stone.reached { animation: none; } }
+    .ending { margin: 4px 0 12px; } .ending[hidden], .office-call[hidden], .booked-with[hidden] { display: none; }
+    .ending .share-btn { min-height: 48px; }
+    .ending .small { color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
+    #status.joined { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+    #again.joined { margin-top: 0; border-radius: 0 0 24px 24px; border: 1.5px solid var(--calm); border-top: 0; background: color-mix(in srgb, var(--calm) 8%, var(--bg)); text-align: start; padding: 0 18px 18px; }
+    #again.joined p:first-of-type { margin-top: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+    .office-call { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 12px; padding: 0 18px; border-radius: 14px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; }
+    .booked-with { margin: -6px 0 14px; font-size: 1.35rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+    .sent-by { margin-bottom: 0; } .sent-by + .note { margin-top: 6px; }
   </style>
 </head>
 <body>
   <main>
     <header><div class="mark" aria-hidden="true">H</div><h1>Hushmile</h1><label class="lang"><span id="lang-label">Language</span><select id="lang"></select></label></header>
     <section id="sos" class="sos" role="alert" hidden><h2 id="sos-title"></h2><p id="sos-lead" class="lead"></p><p id="sos-body"></p><div id="sos-coords" class="coords" hidden><span id="sos-pin"></span><button type="button" id="sos-copy"></button></div><div id="sos-call" class="call"></div><div id="sos-links" class="links"></div><p id="sos-sub"></p></section>
+    <p id="booked-with" class="booked-with" hidden></p>
     <h2 class="enter" id="enter">Enter the Journey Code you were sent.</h2>
     <section id="status" class="hero" style="--tone: var(--quiet)" aria-live="polite" hidden>
       <div class="ms" id="ms"><div class="stone" id="ms-stone" role="img" hidden><b class="num" id="ms-km"></b><span id="ms-unit"></span></div><div class="ms-side"><div class="band" id="band">Journey</div><div class="reach" id="ms-reach" hidden><span id="ms-reach-lead"></span><b class="num" id="ms-reach-time"></b></div></div></div>
       <div class="strip" id="ms-strip" hidden><div class="track" aria-hidden="true"><div class="done" id="ms-done"></div><div class="dot" id="ms-dot"></div></div><div class="ends"><span id="ms-from"></span><span id="ms-to"></span></div></div>
       <div class="sentence" id="sentence"></div>
       <p class="body" id="body" hidden></p>
+      <div id="ending" class="ending" hidden><button type="button" id="share-btn" class="share-btn">Share</button><p id="share-note" class="small" role="status" hidden></p></div>
       <div class="facts"><span id="last"></span><span id="left"></span><span id="battery"></span></div>
       <div class="days" id="days" hidden></div>
       <div id="roads" class="roads" hidden></div>
@@ -109,7 +126,6 @@
       <div id="events" class="itin events" hidden></div>
       <div id="not-from-phone" class="small" hidden></div>
     </section>
-    <section id="pass" class="help" aria-live="polite" hidden><div id="quiet" class="quiet" role="status" hidden><strong id="quiet-title"></strong><span id="quiet-body"></span></div><p id="cab-line" class="cab-line" hidden></p><p id="cab-changed" class="small" hidden></p><p id="heard-line" class="small" hidden></p><p id="pass-line" class="pass-line"></p><div id="alerts" hidden><p id="alerts-hint" class="small"></p><button type="button" id="alerts-btn" hidden></button><p id="alerts-note" class="small" hidden></p></div></section>
     <section id="again" class="drop" aria-live="polite" hidden><h2 id="again-title"></h2><p id="again-intro"></p><button type="button" id="again-btn"></button>
       <form id="again-form" class="again-form" novalidate hidden>
         <label for="ag-name" id="ag-name-l"></label><input id="ag-name" autocomplete="name" maxlength="60">
@@ -121,6 +137,8 @@
         <div class="hp" aria-hidden="true"><label for="ag-website">Website</label><input id="ag-website" tabindex="-1" autocomplete="off"></div>
         <button type="submit" id="ag-send"></button><p id="ag-note" class="small" role="status" hidden></p>
       </form></section>
+    <a id="office-call" class="office-call" hidden></a>
+    <section id="pass" class="help" aria-live="polite" hidden><div id="quiet" class="quiet" role="status" hidden><strong id="quiet-title"></strong><span id="quiet-body"></span></div><p id="cab-line" class="cab-line" hidden></p><p id="cab-changed" class="small" hidden></p><p id="heard-line" class="small" hidden></p><p id="pass-line" class="pass-line"></p><div id="alerts" hidden><p id="alerts-hint" class="small"></p><button type="button" id="alerts-btn" hidden></button><p id="alerts-note" class="small" hidden></p></div></section>
     <section id="night" class="drop" aria-live="polite" hidden><h2 id="night-title"></h2><p id="night-line"></p><button type="button" id="night-btn" hidden></button><p id="night-note" class="small" hidden></p></section>
     <section id="stops" class="help" hidden><h2 id="stops-title"></h2><ol id="stops-list" class="trip-files stops-list"></ol></section>
     <section id="drop" class="drop" aria-live="polite" hidden><h2 id="drop-title"></h2><div id="drop-code" class="drop-code"></div><p id="drop-body"></p><a id="drop-rate" class="drop-rate" href="./check.html" hidden></a></section>
@@ -132,6 +150,7 @@
       <input id="code" name="code" placeholder="ABCD-EFGH" inputmode="text" autocapitalize="characters" maxlength="200">
       <button type="submit" id="open">Open</button>
     </form>
+    <p class="note sent-by" id="sent-by"><span id="sent-by-text">Sent with Hushmile. </span><a id="get-app" href="https://play.google.com/store/apps/details?id=app.hushmile.journey" rel="noopener noreferrer">Share your own trips free.</a></p>
     <p class="note"><span id="note-text">View only. The Journey Code stays in this page's link and is never sent to the website. Updates are unlocked in this browser and refresh every minute. Map from OpenStreetMap. Hushmile is not an emergency service. </span><a id="privacy" href="./privacy.html">Privacy</a></p>
   </main>
   <script src="./vendor/leaflet.js"></script>
