@@ -6,6 +6,7 @@ import { CHECK_STRINGS } from "./check-i18n.js";
 import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114, cabLines, quietView, enquiryProblem, sendEnquiry } from "./gaps114.js";
 import { LANGUAGE_INFO } from "./i18n.js";
 import { agencyName, bookedWith, footerParts, officeCall, reachedView, shareNote, shareOut } from "./family-ux.js";
+import { appFirst, appWords, openAppLink, playLink } from "./appfirst.js";
 
 const bands = { calm: "toneCalm", checkin: "toneCheckin", help: "toneHelp", quiet: "toneQuiet" };
 const NAMES = Object.fromEntries(LANGUAGES.map((code) => [code, LANGUAGE_INFO[code].label]));
@@ -100,6 +101,7 @@ function show(state) {
   $("not-from-phone").textContent = state.notFromPhone || "";
   $("not-from-phone").hidden = !state.notFromPhone;
   paintSos(state.sos || null);
+  paintAppFirst(!!state.sos);
   paintHelp(state.help || null);
   $("days").textContent = state.days || "";
   $("days").hidden = !state.days;
@@ -252,6 +254,28 @@ $("share-btn").addEventListener("click", async () => {
 const link = ({ label, href }) => Object.assign(document.createElement("a"), { textContent: label, href, rel: "noopener" });
 
 /** The SOS banner, until the traveller taps "I'm safe now". */
+// App 1.1.5: on Android a family journey opens in the app. The page keeps
+// reading the journey behind this screen, so an SOS still shows at once.
+let appFirstHash = "";
+let appFirstSos = false;
+function paintAppFirst(sos = appFirstSos) {
+  appFirstSos = sos;
+  const on = !!appFirstHash && appFirst({ ua: globalThis.navigator?.userAgent, code: current, sos });
+  document.body?.classList.toggle("af", on);
+  const box = $("app-first");
+  if (!box) return;
+  box.hidden = !on;
+  if (!on) return;
+  const words = appWords(language());
+  $("af-title").textContent = words.title;
+  $("af-body").textContent = words.body;
+  $("af-open").textContent = words.open;
+  $("af-open").href = openAppLink(appFirstHash);
+  $("af-install").textContent = words.install;
+  $("af-install").href = playLink(appFirstHash);
+  $("af-note").textContent = words.note;
+}
+
 function paintSos(sos) {
   $("sos").hidden = !sos;
   if (!sos) return;
@@ -710,6 +734,8 @@ function start(input) {
   // Keep the link key (and a drop-off code key, and the family pass) in the address.
   const hash = (key ? `${shown}.${linkKeyText(key)}` : shown) + (drop ? `.d${drop}` : "") + (family ? `.f${family}` : "");
   if (location.hash.slice(1) !== hash) history.replaceState(null, "", `#${hash}`);
+  appFirstHash = hash;
+  paintAppFirst();
   $("enter").hidden = true;
   $("status").hidden = false;
   $("sentence").textContent = t.openingJourney();
@@ -772,6 +798,7 @@ $("lang").addEventListener("change", () => {
   paintPage();
   paintDrop();
   paintFamily();
+  paintAppFirst();
   if (current) refresh(current);
   else if (dropKey && location.hash.slice(1) === `d${dropKey}`) $("sentence").textContent = t.webDropOnly();
   else if (!shownState) showEnter();

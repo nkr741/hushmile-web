@@ -102,6 +102,14 @@
     .office-call { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 12px; padding: 0 18px; border-radius: 14px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; }
     .booked-with { margin: -6px 0 14px; font-size: 1.35rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
     .sent-by { margin-bottom: 0; } .sent-by + .note { margin-top: 6px; }
+    /* App 1.1.5: on Android a family journey opens in the app (appfirst.js); only an SOS shows here. */
+    .app-first { margin: 8px 0 20px; padding: 22px 18px; border-radius: 24px; border: 1.5px solid var(--line); text-align: center; }
+    .app-first h2 { margin: 0 0 8px; font-size: 1.35rem; line-height: 1.3; }
+    .app-first p { margin: 0 0 6px; }
+    .app-first .office-call { margin-top: 16px; }
+    .af-install { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 10px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line); color: var(--link); font-weight: 700; text-decoration: none; }
+    .app-first .small { margin-top: 14px; }
+    body.af main > :not(header):not(#sos):not(#booked-with):not(#app-first):not(.note), body.af .sent-by { display: none !important; }
   </style>
 </head>
 <body>
@@ -109,6 +117,7 @@
     <header><div class="mark" aria-hidden="true">H</div><h1>Hushmile</h1><label class="lang"><span id="lang-label">Language</span><select id="lang"></select></label></header>
     <section id="sos" class="sos" role="alert" hidden><h2 id="sos-title"></h2><p id="sos-lead" class="lead"></p><p id="sos-body"></p><div id="sos-coords" class="coords" hidden><span id="sos-pin"></span><button type="button" id="sos-copy"></button></div><div id="sos-call" class="call"></div><div id="sos-links" class="links"></div><p id="sos-sub"></p></section>
     <p id="booked-with" class="booked-with" hidden></p>
+    <section id="app-first" class="app-first" hidden><h2 id="af-title"></h2><p id="af-body"></p><a id="af-open" class="office-call" rel="noopener"></a><a id="af-install" class="af-install" rel="noopener noreferrer"></a><p id="af-note" class="small"></p></section>
     <h2 class="enter" id="enter">Enter the Journey Code you were sent.</h2>
     <section id="status" class="hero" style="--tone: var(--quiet)" aria-live="polite" hidden>
       <div class="ms" id="ms"><div class="stone" id="ms-stone" role="img" hidden><b class="num" id="ms-km"></b><span id="ms-unit"></span></div><div class="ms-side"><div class="band" id="band">Journey</div><div class="reach" id="ms-reach" hidden><span id="ms-reach-lead"></span><b class="num" id="ms-reach-time"></b></div></div></div>
