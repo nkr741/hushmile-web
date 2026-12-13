@@ -16,7 +16,7 @@ import {
   packStrokes, pageKey, readCompany, readCompanyReport, readyToSign, reportFacts, reportRowLine, rupees, signCompanySlip, slipRows, w,
 } from "./gaps114.js";
 import {
-  SESSION_STORE, SIGN_MANY_MAX, askCode, moneyLink, seesMoney, checkCode, complianceRows, incidentLine, poLine, readMore, readSession, roleWord, signInWord, signOut, signSlips, tdsLine,
+  SESSION_STORE, SIGN_MANY_MAX, askCode, moneyLink, seesMoney, liveLink, seesLive, disputesLink, seesDisputes, checkCode, complianceRows, incidentLine, poLine, readMore, readSession, roleWord, signInWord, signOut, signSlips, tdsLine,
 } from "./company116.js";
 
 const $ = (id) => document.getElementById(id);
@@ -93,6 +93,12 @@ function paint() {
   $("money-row").hidden = !seesMoney(sees);
   $("money-link").href = moneyLink(key);
   $("money-link").textContent = w("coMoneyLink");
+  $("live-row").hidden = !seesLive(sees);
+  $("live-link").href = liveLink(key);
+  $("live-link").textContent = w("coLiveLink");
+  $("disputes-row").hidden = !seesDisputes(sees);
+  $("disputes-link").href = disputesLink(key);
+  $("disputes-link").textContent = w("coDisputesLink");
   if (account) {
     $("who").textContent = w("coSignedInAs", { role: roleWord(account.role) });
     $("sign-out").textContent = w("coSignOut");

@@ -74,13 +74,13 @@ export function ageText(t, sec) {
 }
 
 const STATES = { sos: ["stSos", "bad"], no_update: ["stNoUpdate", "warn"], off_route: ["stOffRoute", "warn"], stopped: ["stStopped", "warn"], moving: ["stMoving", "good"], not_started: ["stNotStarted", "quiet"] };
-const KINDS = { sos: "kindSos", silence: "kindSilence", route: "kindRoute", stop: "kindStop", checkin: "kindCheckin", late: "kindLate" };
+const KINDS = { sos: "kindSos", silence: "kindSilence", route: "kindRoute", stop: "kindStop", checkin: "kindCheckin", late: "kindLate", help: "kindHelp" };
 
 /** The plain words of an alert kind. */
 export function kindWord(t, kind) { return t[KINDS[kind]] || t.alertsTitle; }
 
 /** The kinds that ring (once the person turns sound and pop-ups on). */
-export const LOUD = new Set(["sos", "route", "stop"]);
+export const LOUD = new Set(["sos", "route", "stop", "help"]);
 
 /** One running trip as the page shows it. */
 export function tripView(t, x, lang) {
@@ -95,14 +95,14 @@ export function tripView(t, x, lang) {
 
 /** One alert as the page shows it. */
 export function alertView(t, a, lang) {
-  const open = !(Number(a.cleared) > 0) && a.kind !== "checkin" && a.kind !== "late";
+  const open = !(Number(a.cleared) > 0) && a.kind !== "checkin" && a.kind !== "late" && a.kind !== "help";
   const head = [kindWord(t, a.kind), plateText(a.vehicle), Number(a.trip) > 0 ? fmt(t.tripN, { n: Number(a.trip) }) : ""].filter(Boolean).join(" · ");
   const lines = [fmt(t.raisedAt, { time: clock(Number(a.raised), lang) })];
   if (Number(a.cleared) > 0) lines.push(fmt(t.clearedAt, { time: clock(Number(a.cleared), lang) }));
   else if (open) lines.push(t.stillOpen);
   if (Number(a.farM) > 0) lines.push(fmt(t.far, { km: (Number(a.farM) / 1000).toLocaleString(locale(lang), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }));
   lines.push(Number(a.ackedAt) > 0 ? fmt(t.ackedAt, { time: clock(Number(a.ackedAt), lang) }) : t.notAcked);
-  return { head, lines, tone: !open ? "quiet" : a.kind === "sos" ? "bad" : "warn" };
+  return { head, lines, tone: a.kind === "help" || (open && a.kind === "sos") ? "bad" : !open ? "quiet" : "warn" };
 }
 
 /** The route watch's settings in one line (empty when the server sent none). */

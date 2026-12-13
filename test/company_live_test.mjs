@@ -80,7 +80,7 @@ test("alerts: raised, cleared or still open, how far, and when the travel office
   assert.equal(quiet.tone, "quiet");
   // A missed check-in is a one-off: never "still open".
   assert.ok(!alertView(en, live.alerts[3], "en").lines.includes(en.stillOpen));
-  for (const k of ["sos", "silence", "route", "stop", "checkin", "late"]) for (const l of CL_LANGS) assert.notEqual(kindWord(CL_STRINGS[l], k), CL_STRINGS[l].alertsTitle, `${l}.${k}`);
+  for (const k of ["sos", "silence", "route", "stop", "checkin", "late", "help"]) for (const l of CL_LANGS) assert.notEqual(kindWord(CL_STRINGS[l], k), CL_STRINGS[l].alertsTitle, `${l}.${k}`);
 });
 
 test("only a new open SOS, route or stop alert rings, and never what was there on opening", () => {
@@ -96,7 +96,7 @@ test("only a new open SOS, route or stop alert rings, and never what was there o
   got = newAlerts(got.seen, next, false);
   assert.deepEqual(got.ring.map((a) => a.id), [45]);
   assert.deepEqual(newAlerts(got.seen, next, false).ring, [], "rings once");
-  assert.deepEqual([...LOUD].sort(), ["route", "sos", "stop"]);
+  assert.deepEqual([...LOUD].sort(), ["help", "route", "sos", "stop"]);
 });
 
 test("reads every 20 to 30 seconds", () => {
@@ -174,4 +174,12 @@ test("the page: strict CSP, the API only, one module script, nothing sent, no na
   // It stops reading while the page is hidden.
   assert.match(js, /visibilitychange/);
   assert.match(js, /if \(document\.hidden\) \{ stop\(\);/);
+});
+
+test("an employee's help request is a one-off that still reads as urgent", () => {
+  const t = en;
+  const v = alertView(t, { kind: "help", vehicle: "TS09AB1234", raised: Date.UTC(2026, 11, 13, 4, 30), cleared: Date.UTC(2026, 11, 13, 4, 30), trip: 2 }, "en");
+  assert.equal(v.tone, "bad");
+  assert.ok(v.head.startsWith(t.kindHelp));
+  for (const lang of CL_LANGS) assert.ok(CL_STRINGS[lang].kindHelp, lang);
 });
