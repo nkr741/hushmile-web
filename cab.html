@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.hushmile.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>Your office cab</title>
+  <style>
+    /* The site's colours (as check.html and the app's lib/tokens.dart); every text colour keeps 4.5:1, light and dark. */
+    :root { --bg:#f4f7fb; --card:#fff; --fg:#10243a; --muted:#56667b; --line:#e3e9f1; --blue:#0a6cd6; --brand-ink:#0a6cd6; --navy:#10243a; --good:#047655; --warn:#965800; --bad:#be2836; --link:#0862c6; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0a1828; --card:#10243a; --fg:#f1f5f9; --muted:#a7b4c6; --line:#263f5c; --link:#5caeff; --good:#3ccb94; --warn:#f5b240; --bad:#ff7b86; } }
+    * { box-sizing: border-box; } body { margin:0; background:var(--bg); color:var(--fg); font: 17px/1.45 system-ui, -apple-system, "Noto Sans", sans-serif; overflow-wrap: anywhere; }
+    main { max-width: 640px; margin: 0 auto; padding: 16px; }
+    header { display:flex; align-items:center; gap:10px; flex-wrap: wrap; } header h1 { font-size: 1.2rem; margin:0; flex:1; }
+    .mark { width:36px; height:36px; border-radius:10px; background:#2d69fc; color:#fff; display:grid; place-items:center; font-weight:800; flex:none; }
+    select { font: inherit; padding: 10px 12px; border-radius: 12px; border:1px solid var(--line); background: var(--card); color: var(--fg); min-height: 48px; }
+    button { font: inherit; font-weight:700; min-height:56px; padding: 0 18px; border-radius: 14px; border:2px solid var(--blue); background: var(--blue); color:#fff; cursor:pointer; flex: 1 1 220px; }
+    button.alt { background: var(--card); color: var(--fg); border-color: var(--line); } button.alt.on { border-color: var(--warn); color: var(--warn); } button.on:not(.alt) { box-shadow: 0 0 0 3px var(--good) inset; }
+    .card { border-radius: 20px; padding: 16px; margin: 14px 0; background: var(--card); border-left: 8px solid var(--muted); }
+    .card h2 { margin: 0 0 6px; font-size: 1.35rem; } .card p { margin: 0 0 4px; }
+    .card.good { border-color: var(--good); } .card.good h2 { color: var(--good); }
+    .card.warn { border-color: var(--warn); } .card.warn h2 { color: var(--warn); }
+    .card.bad { border-color: var(--bad); } .card.bad h2 { color: var(--bad); }
+    .facts { display:grid; grid-template-columns: max-content 1fr; gap: 4px 14px; } .facts dt { color: var(--muted); } .facts dd { margin:0; font-weight:600; }
+    .big { font-size: 1.3rem; font-weight: 800; letter-spacing: .03em; } .small { color: var(--muted); font-size: .92rem; }
+    .links { display:flex; flex-wrap:wrap; gap: 8px; margin: 12px 0; }
+    footer { margin-top: 24px; } footer a { color: var(--link); }
+  </style>
+</head>
+<body>
+  <main>
+    <header><div class="mark" aria-hidden="true">H</div><h1 id="title">Your office cab</h1><select id="lang" aria-label="Language"></select></header>
+    <div id="out" aria-live="polite"></div>
+    <footer class="small"><a href="./privacy.html">Privacy</a></footer>
+  </main>
+  <script type="module" src="./cab.js"></script>
+</body>
+</html>
