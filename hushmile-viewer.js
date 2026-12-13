@@ -1401,7 +1401,7 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
+  const out = (title, tone, sentence, live = false, etaAt = null) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, totalKm: trip ? total : null, from: trip ? trip.from : "", to: trip ? trip.to : "", etaAt, live, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     // App 1.1.2: the family sees "Reached destination" at once (state.arrived).
@@ -1455,13 +1455,16 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const late = Math.round(elapsedMin - coveredMin);
   // "About N min" only from 3 minutes up.
   const minutes = sayableMinutes(moveMin);
+  // "Reach by" on the km stone: the last fix plus the time still to drive.
+  const etaAt = minutes ? at + moveMin * 60000 : null;
   if (late > 8) {
     const why = delayReason({ stillMin, stopsMin: Number(spot.stopsMin) || 0, paceKmh: typeof spot.paceKmh === "number" ? Math.round(spot.paceKmh) : null, plannedKmh: speed, driverSaid: said, why: typeof spot.why === "string" ? spot.why : null, whyPlace: typeof spot.whyPlace === "string" ? spot.whyPlace : "", offKm: typeof spot.offKm === "number" ? spot.offKm : 0, stopPlace: place || "", stopKind: typeof spot.stopKind === "string" ? spot.stopKind : null }) || (said ? `${checkinLabel(said)}.` : t.jsNoReason());
-    if (late > 25) return out("At risk", "checkin", `${lead}${t.jsRiskReason({ past: t.jsRiskPast({ n: late }), reason: why, where: place || clock(at) })}`, true);
-    return out("Delayed", "calm", `${lead}${t.jsLate({ late, why, rest: minutes ? t.jsMinRest({ time: durationText(minutes) }) : "" })}`, true);
+    // Milestone redesign: Delayed is amber like in the app, so a late trip never reads as on time.
+    if (late > 25) return out("At risk", "checkin", `${lead}${t.jsRiskReason({ past: t.jsRiskPast({ n: late }), reason: why, where: place || clock(at) })}`, true, etaAt);
+    return out("Delayed", "checkin", `${lead}${t.jsLate({ late, why, rest: minutes ? t.jsMinRest({ time: durationText(minutes) }) : "" })}`, true, etaAt);
   }
-  if (said) return out("On track", "calm", `${lead}${t.jsBecause({ because: checkinLabel(said) })}`, true);
-  return out("On track", "calm", `${lead}${minutes ? t.jsOnScheduleMin({ time: durationText(minutes) }) : t.jsOnSchedule()}`, true);
+  if (said) return out("On track", "calm", `${lead}${t.jsBecause({ because: checkinLabel(said) })}`, true, etaAt);
+  return out("On track", "calm", `${lead}${minutes ? t.jsOnScheduleMin({ time: durationText(minutes) }) : t.jsOnSchedule()}`, true, etaAt);
 }
 
 // ---- Page ------------------------------------------------------------------

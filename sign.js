@@ -70,7 +70,7 @@ function redraw() {
   ctx.lineWidth = 2.5;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#14213d";
+  ctx.strokeStyle = "#10243a";
   for (const st of strokes) {
     ctx.beginPath();
     st.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -108,7 +108,7 @@ function drawSigned(packed) {
   c.width = Math.round(r.width) || 300;
   c.height = Math.round(r.height) || 220;
   const ctx = c.getContext("2d");
-  ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.strokeStyle = "#14213d";
+  ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.strokeStyle = "#10243a";
   for (const st of packed || []) {
     ctx.beginPath();
     for (let i = 0; i < st.length; i += 2) {
