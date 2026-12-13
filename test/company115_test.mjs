@@ -9,6 +9,7 @@ import { setLanguage } from "../hushmile-viewer.js";
 import { checkHash } from "../passkeys.js";
 import * as G from "../gaps114.js";
 import { WORDS114 } from "../words114.js";
+import { MORE_API } from "../company116.js";
 
 const here = new URL("..", import.meta.url);
 const read = (name) => readFileSync(new URL(name, here), "utf8");
@@ -191,7 +192,7 @@ test("month names and every company word in the five languages", () => {
   assert.ok(co.length >= 50);
   for (const lang of ["hi", "te", "ta", "kn"]) for (const k of co) assert.ok(WORDS114[lang][k] && WORDS114[lang][k] !== WORDS114.en[k], `${lang}.${k}`);
   // Every word the page and its helpers ask for exists.
-  const used = new Set([...`${read("company.js")}\n${read("gaps114.js")}`.matchAll(/["'](co[A-Z]\w*|slip[A-Z]\w*|st[A-Z]\w*)["']/g)].map((x) => x[1]));
+  const used = new Set([...`${read("company.js")}\n${read("gaps114.js")}\n${read("company116.js")}`.matchAll(/["'](co[A-Z]\w*|slip[A-Z]\w*|st[A-Z]\w*)["']/g)].map((x) => x[1]));
   for (const k of used) assert.ok(WORDS114.en[k], `missing word ${k}`);
 });
 
@@ -288,8 +289,8 @@ test("the page shows trips, slips, bills and this month's report, with nothing l
   assert.equal(byId["cc-title"].hidden, false);
   assert.equal(byId["row-list"].children.length, 3);
   assert.equal(byId["retry-row"].hidden, true);
-  // Two reads, both with the key in the body only.
-  assert.deepEqual(fetchFn.calls.map((c) => [c.url, c.body.key, c.body.month]), [[G.COMPANY_API, KEY, undefined], [G.COMPANY_REPORT_API, KEY, "2027-01"]]);
+  // Three reads (the page, the month's report and the Phase 1 parts), all with the key in the body only.
+  assert.deepEqual(fetchFn.calls.map((c) => [c.url, c.body.key, c.body.month]), [[G.COMPANY_API, KEY, undefined], [G.COMPANY_REPORT_API, KEY, "2027-01"], [MORE_API, KEY, undefined]]);
   // Another month.
   byId.months.children[1].click();
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));

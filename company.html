@@ -16,10 +16,28 @@
     <p id="msg" class="msg" role="status" aria-live="polite"></p>
     <div id="retry-row" class="row" hidden><button type="button" id="retry">Try again</button></div>
 
+    <section id="signin" class="card" hidden aria-labelledby="signin-title">
+      <h2 id="signin-title">Sign in</h2>
+      <p id="signin-lead" class="muted"></p>
+      <label for="email" id="email-label" class="pad-label">Work email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" maxlength="120">
+      <div class="row"><button type="button" id="send-code">Send code</button></div>
+      <div id="code-box" hidden>
+        <label for="code" id="code-label" class="pad-label">Code</label>
+        <input id="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6">
+        <div class="row"><button type="button" id="check-code">Sign in</button><button type="button" id="resend" class="quiet">Send a new code</button></div>
+      </div>
+      <p id="signin-msg" class="msg" role="status" aria-live="polite"></p>
+      <h3 id="pick-title" hidden></h3>
+      <ul id="pick-list" class="list"></ul>
+      <p id="signin-help" class="muted"></p>
+    </section>
+
     <section id="head" class="card" hidden>
       <h2 id="agency"></h2>
       <p id="customer"></p>
       <dl class="facts"><dt id="owed-label">Amount owed</dt><dd id="owed" class="total"></dd></dl>
+      <div id="who-row" class="row" hidden><span id="who" class="muted"></span><button type="button" id="sign-out" class="quiet">Sign out</button></div>
     </section>
 
     <section id="trips" class="card" hidden aria-labelledby="trips-title">
@@ -32,6 +50,7 @@
       <h2 id="slips-title">Duty slips to sign</h2>
       <p id="slips-none" class="muted" hidden></p>
       <ul id="slip-list" class="list"></ul>
+      <div id="sign-all-row" class="row" hidden><button type="button" id="sign-all">Sign all</button></div>
     </section>
 
     <section id="signing" class="card" hidden aria-labelledby="slip-head">
@@ -44,6 +63,30 @@
       <canvas id="pad" class="pad" aria-labelledby="pad-label"></canvas>
       <div class="row"><button type="button" id="back" class="quiet">Back</button><button type="button" id="clear" class="quiet">Clear</button><button type="button" id="sign">Sign</button></div>
       <p id="no-photo" class="muted"></p>
+    </section>
+
+    <section id="incidents" class="card" hidden aria-labelledby="incidents-title">
+      <h2 id="incidents-title">Incidents</h2>
+      <p id="incidents-none" class="muted" hidden></p>
+      <ul id="incident-list" class="list"></ul>
+    </section>
+
+    <section id="papers" class="card" hidden aria-labelledby="papers-title">
+      <h2 id="papers-title">Papers check</h2>
+      <p id="papers-lead" class="muted"></p>
+      <dl id="papers-facts" class="facts"></dl>
+    </section>
+
+    <section id="pos" class="card" hidden aria-labelledby="pos-title">
+      <h2 id="pos-title">Purchase orders</h2>
+      <p id="pos-none" class="muted" hidden></p>
+      <ul id="po-list" class="list"></ul>
+    </section>
+
+    <section id="tds" class="card" hidden aria-labelledby="tds-title">
+      <h2 id="tds-title">TDS certificates</h2>
+      <p id="tds-none" class="muted" hidden></p>
+      <ul id="tds-list" class="list"></ul>
     </section>
 
     <section id="bills" class="card" hidden aria-labelledby="bills-title">
