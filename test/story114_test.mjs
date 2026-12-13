@@ -88,8 +88,8 @@ const STK = "AbCdEfGhIjKlMnOpQrSt_-", SIG = "Zx9Yw8Vu7Ts6Rq5P";
 test("story 4: the windshield QR opens the cab check with the signed token", () => {
   assert.equal(stickerTarget(`?t=${STK}.${SIG}`), `check.html#c${STK}.${SIG}`);
   assert.equal(stickerTarget(`?t=${STK}`), `check.html#c${STK}`);
-  assert.equal(stickerTarget(`?t=../x`), "check.html#bad");
-  assert.equal(stickerTarget(""), "check.html#bad");
+  assert.equal(stickerTarget(`?t=../x`), "check.html#badcab");
+  assert.equal(stickerTarget(""), "check.html#badcab");
   assert.deepEqual(route(`#c${STK}.${SIG}`), { kind: "cab", sticker: `${STK}.${SIG}` });
   assert.deepEqual(route(`#c${STK}`), { kind: "cab", sticker: STK });
   assert.equal(route(`#c${STK}.short`), null);

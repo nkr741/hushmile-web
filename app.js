@@ -78,7 +78,8 @@ function show(state) {
   $("status").style.setProperty("--tone", `var(--${state.tone})`);
   $("status").style.setProperty("--tone-g", `var(--${state.tone}-g)`);
   paintMilestone(state, waiting);
-  $("band").textContent = waiting ? t.waitingLabel() : state.arrived ? t.webReachedDest() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
+  // A late trip is amber like a check-in, but its band says what it is.
+  $("band").textContent = state.band ? state.band : waiting ? t.waitingLabel() : state.arrived ? t.webReachedDest() : state.title === "Delayed" ? t.webBandLate() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
   $("sentence").textContent = state.sentence;
   $("body").textContent = state.body || "";
   $("body").hidden = !state.body;
@@ -406,6 +407,8 @@ async function refreshDrop() {
   if (!dropKey) return;
   const got = await readDrop(dropKey);
   if (got) lastDrop = got;
+  // The drop-off-only page has nothing else on it: say it keeps trying.
+  else if (!lastDrop && !current) $("sentence").textContent = t.webDropRetry();
   paintDrop();
   if (dropDone(lastDrop)) clearInterval(dropTimer);
 }
@@ -439,7 +442,8 @@ function showPassStopped() {
   streamFor = "";
   current = null;
   for (const id of ["map-box", "help", "sos", "trip", "night", "stops", "pass"]) $(id).hidden = true;
-  show({ tone: "quiet", sentence: passLine(lastPass), lastUpdate: null, kmLeft: null, battery: null, waiting: true });
+  // Not "Waiting": nothing more is coming on this link.
+  show({ tone: "quiet", band: t.webBandStopped(), sentence: passLine(lastPass), lastUpdate: null, kmLeft: null, battery: null });
 }
 
 function paintFamily() {
@@ -621,7 +625,14 @@ function start(input) {
   if (page) { location.replace(page); return; }
   const { code: shown, key, drop, family } = readInput(input);
   if (!shown && drop) return startDropOnly(drop);
-  if (bareCode(shown).length !== 8) return;
+  if (bareCode(shown).length !== 8) {
+    // Typed something that is not a whole code: say so instead of doing nothing.
+    if (String(input || "").trim()) {
+      $("enter").textContent = t.webBadCode();
+      $("enter").hidden = false;
+    }
+    return;
+  }
   if (shown !== current) {
     mapView?.reset();
   }

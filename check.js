@@ -6,6 +6,8 @@
 //   #q<key>           a quote from the agency
 //   #r<dropkey>       rate the trip (from the passenger's drop-off link)
 //   #b<id>            is this duty slip genuine and unchanged (1.1.4)
+//   #p<proof>         is this verified trip genuine (the app's "Share verified trip";
+//                     verify.html#<proof> moves it here)
 // The pure rules below are exported for the tests (test/check_test.mjs).
 import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
 import { readKeys, rememberKey, PASS_KEYS, readFamilyKeys } from "./passkeys.js";
@@ -25,6 +27,7 @@ export function route(hash) {
   if ((m = /^q([A-Za-z0-9_-]{24})$/.exec(h))) return { kind: "quote", key: m[1] };
   if ((m = /^r([0-9a-f]{32})$/.exec(h))) return { kind: "rate", key: m[1] };
   if ((m = /^b([A-Za-z0-9_-]{22})$/.exec(h))) return { kind: "slip", id: m[1] };
+  if ((m = /^p([A-Za-z0-9_-]{20,3000}\.[A-Za-z0-9_-]{86})$/.exec(h))) return { kind: "proof", token: m[1] };
   return null;
 }
 
@@ -83,6 +86,21 @@ export function stampText(ms) {
   if (!ms) return "";
   const d = new Date(Number(ms) + 330 * 60000);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${timeText(ms)}`;
+}
+
+/** A verified trip's facts as [label, value] rows (only what the record holds). */
+export function proofFacts(t, s) {
+  const rows = [];
+  if (s.company) rows.push([t.prCompany, String(s.company)]);
+  if (s.vehicle) rows.push([t.prVehicle, plateText(s.vehicle)]);
+  if (s.driver) rows.push([t.prDriver, String(s.driver)]);
+  if (s.from || s.to) rows.push([t.prRoute, `${s.from || ""} → ${s.to || ""}`]);
+  if (s.started) rows.push([t.prStarted, stampText(s.started)]);
+  if (s.arrived) rows.push([t.prArrived, stampText(s.arrived)]);
+  if (typeof s.km === "number") rows.push([t.prKm, s.kmSource === "road" ? t.prKmRoad({ km: s.km }) : t.prKmGps({ km: s.km })]);
+  rows.push([t.prDrop, s.dropChecked ? t.prDropYes : t.prDropNo]);
+  if (s.issued) rows.push([t.prIssued, stampText(s.issued)]);
+  return rows;
 }
 
 /** Duty slip state -> tone, title, body. */
@@ -247,6 +265,23 @@ if (typeof document !== "undefined") {
     out.replaceChildren(...parts);
   }
 
+  async function proof(r) {
+    document.title = t.prTitle;
+    say(t.loading);
+    const res = await post("/proof/verify", { token: r.token });
+    if (res.status !== 200) {
+      // Offline or busy: keep a way forward on the page.
+      out.replaceChildren(card({ tone: "bad", title: t.prTitle, body: failText(res) }), el("div", { class: "links" }, el("button", { type: "button", onclick: () => proof(r) }, t.prTry)));
+      return;
+    }
+    if (res.body.valid !== true || !res.body.summary) return out.replaceChildren(card({ tone: "bad", title: t.prInvalid, body: t.prInvalidBody }));
+    out.replaceChildren(
+      card({ tone: "good", title: t.prValid, body: t.prValidBody }),
+      el("dl", { class: "facts" }, ...proofFacts(t, res.body.summary).flatMap(([k, x]) => [el("dt", {}, k), el("dd", {}, x)])),
+      el("p", { class: "small" }, t.prPrivacy),
+    );
+  }
+
   async function cab(r) {
     say(t.loading);
     const res = await post("/cab/check", { sticker: r.sticker, keys: readKeys(localStorage), family: readFamilyKeys(localStorage) });
@@ -365,6 +400,9 @@ if (typeof document !== "undefined") {
   function run() {
     $("title").textContent = t.title;
     $("back").textContent = t.back;
+    // A windshield QR whose code is not ours (v.js sends #badcab): the
+    // passenger stands next to a cab, so say plainly not to get in.
+    if (location.hash === "#badcab") return out.replaceChildren(card({ tone: "bad", title: t.cabUnknown, body: t.cabUnknownBody, alarm: true }));
     const r = route(location.hash);
     if (!r) return say(t.badLink, "bad");
     if (r.kind === "invoice") return invoice(r);
@@ -372,6 +410,7 @@ if (typeof document !== "undefined") {
     if (r.kind === "checkin") return checkin(r);
     if (r.kind === "quote") return quote(r);
     if (r.kind === "slip") return slip(r);
+    if (r.kind === "proof") return proof(r);
     return rate(r);
   }
   langPicker();
