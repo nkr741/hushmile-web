@@ -5,6 +5,7 @@ import { checkHash, rememberKey, rememberFamilyKey } from "./passkeys.js";
 import { CHECK_STRINGS } from "./check-i18n.js";
 import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114, cabLines, quietView, enquiryProblem, sendEnquiry } from "./gaps114.js";
 import { LANGUAGE_INFO } from "./i18n.js";
+import { agencyName, bookedWith, footerParts, officeCall, reachedView, shareNote, shareOut } from "./family-ux.js";
 
 const bands = { calm: "toneCalm", checkin: "toneCheckin", help: "toneHelp", quiet: "toneQuiet" };
 const NAMES = Object.fromEntries(LANGUAGES.map((code) => [code, LANGUAGE_INFO[code].label]));
@@ -34,6 +35,8 @@ function paintPage() {
   $("legend-planned-text").textContent = t.mapLegendPlanned();
   $("legend-driven-text").textContent = t.mapLegendDriven();
   labelMap();
+  $("share-btn").textContent = w114("shareBtn");
+  paintBrand();
   const select = $("lang");
   select.replaceChildren();
   for (const code of ["system", ...LANGUAGES]) {
@@ -66,6 +69,8 @@ function showEnter() {
   $("enter").textContent = t.webEnter();
   $("enter").hidden = false;
   $("status").hidden = true;
+  $("office-call").hidden = true;
+  paintEnding(null);
 }
 
 function show(state) {
@@ -77,7 +82,9 @@ function show(state) {
   $("status").classList.toggle("waiting", waiting);
   $("status").style.setProperty("--tone", `var(--${state.tone})`);
   $("status").style.setProperty("--tone-g", `var(--${state.tone}-g)`);
-  paintMilestone(state, waiting);
+  const reached = waiting ? null : reachedView(state);
+  paintMilestone(state, waiting, reached);
+  paintEnding(reached);
   // A late trip is amber like a check-in, but its band says what it is.
   $("band").textContent = state.band ? state.band : waiting ? t.waitingLabel() : state.arrived ? t.webReachedDest() : state.title === "Delayed" ? t.webBandLate() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
   $("sentence").textContent = state.sentence;
@@ -99,6 +106,8 @@ function show(state) {
   paintItinerary(state.itinerary || []);
   paintEvents(state.timeline && state.timeline.length ? state.timeline : state.events || [], state.timeline && state.timeline.length ? t.webTlTitle() : "");
   paintAgency(state.agency || null);
+  paintOfficeCall(officeCall(state));
+  paintBrand();
   $("dc").textContent = state.driverChanged || "";
   $("dc").hidden = !state.driverChanged;
   $("share-until").textContent = state.shareUntil || "";
@@ -111,11 +120,17 @@ const kmFigure = (km) => (km < 10 ? km.toFixed(1) : String(Math.round(km)));
 
 /** Milestone redesign: the roadside km stone (km left), the reach-by time and
  * the road strip from start to end, in the trip's state colour, as in the app. */
-function paintMilestone(state, waiting) {
+function paintMilestone(state, waiting, reached = null) {
   const stone = $("ms-stone");
   const hasKm = !waiting && state.kmLeft != null && !state.arrived;
-  stone.hidden = !hasKm;
-  if (hasKm) {
+  stone.hidden = !hasKm && !reached;
+  // 13 Dec 2026: on arrival the stone turns green and shows the time.
+  stone.classList.toggle("reached", !!reached);
+  if (reached) {
+    $("ms-km").textContent = reached.time || "✓";
+    $("ms-unit").textContent = reached.label;
+    stone.setAttribute("aria-label", reached.aria);
+  } else if (hasKm) {
     const fig = kmFigure(state.kmLeft);
     $("ms-km").textContent = fig;
     $("ms-unit").textContent = t.msKm();
@@ -169,21 +184,70 @@ function paintEvents(rows, title = "") {
   box.replaceChildren(...(title ? [Object.assign(document.createElement("div"), { className: "itin-title", textContent: title })] : []), list);
 }
 
-/** Who booked the trip, its reference, the office phone and the pickup pin. */
+/** The trip's booking reference and the pickup pin. Who booked it is at the
+ * top of the page now, and the office phone is its own button under the card. */
 function paintAgency(card) {
   const box = $("agency");
   if (!box) return;
-  box.hidden = !card;
-  if (!card) return box.replaceChildren();
   const parts = [];
-  for (const line of [card.booked, card.ref, card.pickup]) if (line) parts.push(Object.assign(document.createElement("div"), { textContent: line }));
+  for (const line of card ? [card.ref, card.pickup] : []) if (line) parts.push(Object.assign(document.createElement("div"), { textContent: line }));
   const links = document.createElement("div");
   links.className = "links";
-  if (card.call) links.append(link(card.call));
-  if (card.map) links.append(link(card.map));
+  if (card && card.map) links.append(link(card.map));
   if (links.childElementCount) parts.push(links);
+  box.hidden = !parts.length;
   box.replaceChildren(...parts);
 }
+
+/** "Call the office" as a 48px button under the status card: only the travel
+ * office's phone (the driver's and traveller's stay in the SOS banner). */
+function paintOfficeCall(call) {
+  const a = $("office-call");
+  a.hidden = !call;
+  if (!call) return a.removeAttribute("href");
+  a.textContent = call.label;
+  a.href = call.href;
+}
+
+/** "Booked with {agency}" under the header, and the footer line. */
+function paintBrand() {
+  const agency = agencyName(shownState && !$("status").hidden ? shownState : null, familyKey ? lastPass : null);
+  const booked = bookedWith(agency);
+  $("booked-with").textContent = booked;
+  $("booked-with").hidden = !booked;
+  const foot = footerParts(agency);
+  $("sent-by-text").textContent = `${foot.lead} `;
+  $("get-app").textContent = foot.link;
+  $("get-app").href = foot.href;
+}
+
+/** The Share button under the arrival sentence; the book-again card joins
+ * the status card so the page reads as one ending. */
+function paintEnding(reached) {
+  const box = $("ending");
+  const was = !box.hidden;
+  box.hidden = !reached;
+  if (!reached || !was) $("share-note").hidden = true;
+  joinAgain();
+}
+
+function joinAgain() {
+  const joined = !$("ending").hidden && !$("again").hidden;
+  $("status").classList.toggle("joined", joined);
+  $("again").classList.toggle("joined", joined);
+  $("again-title").hidden = joined;
+}
+
+$("share-btn").addEventListener("click", async () => {
+  const reached = shownState ? reachedView(shownState) : null;
+  if (!reached) return;
+  const btn = $("share-btn");
+  btn.disabled = true;
+  const note = shareNote(await shareOut(reached.share));
+  btn.disabled = false;
+  $("share-note").textContent = note;
+  $("share-note").hidden = !note;
+});
 
 const link = ({ label, href }) => Object.assign(document.createElement("a"), { textContent: label, href, rel: "noopener" });
 
@@ -449,6 +513,7 @@ function showPassStopped() {
 function paintFamily() {
   const box = $("pass");
   const pass = familyKey ? lastPass : null;
+  paintBrand();
   box.hidden = !pass || pass.state === "unknown";
   $("night").hidden = true;
   $("stops").hidden = true;
@@ -510,6 +575,7 @@ function todayYmd() {
 function paintAgain(pass) {
   const ag = pass && pass.state !== "off" && pass.bookAgain;
   $("again").hidden = !ag;
+  joinAgain();
   if (!ag) return;
   $("again-title").textContent = w114("againTitle");
   $("again-intro").textContent = w114("againIntro", { agency: ag.agency });
