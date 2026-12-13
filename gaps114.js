@@ -399,7 +399,7 @@ export async function statementPdf(key, fetchFn = globalThis.fetch) {
 const YM = /^\d{4}-\d{2}$/;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 export const TRIP_WORDS = { booked: "coBooked", on_the_way: "coOnWay", done: "coDone", cancelled: "coCancelled" };
-const ERROR_WORDS = { not_found: "coNotFound", off: "coOff", expired: "coExpired", busy: "coBusy", fail: "coFail" };
+const ERROR_WORDS = { not_found: "coNotFound", off: "coOff", expired: "coExpired", busy: "coBusy", fail: "coFail", sign_in: "coSignInAgain" };
 
 /** The words for a page-wide error ("fail" when it is not one we know). */
 export const companyErrorWord = (error) => ERROR_WORDS[error] || ERROR_WORDS.fail;
@@ -407,6 +407,7 @@ export const companyErrorWord = (error) => ERROR_WORDS[error] || ERROR_WORDS.fai
 /** 404 not_found, 410 off or expired, 429 busy, anything else fail. */
 function portalError(got) {
   if (got.status === 404) return "not_found";
+  if (got.status === 401) return "sign_in"; // a company sign-in (corp116) that ended
   if (got.status === 410) return got.body && got.body.error === "off" ? "off" : "expired";
   if (got.status === 429) return "busy";
   return "fail";
@@ -455,11 +456,18 @@ export function cleanCompany(b) {
   };
 }
 
+/** {key} for the company link, {session} after a company sign-in (corp116); null when neither is valid. */
+function companyWho(cred) {
+  if (typeof cred === "string") return HEX32.test(cred) ? { key: cred } : null;
+  return cred && HEX32.test(String(cred.session || "")) ? { session: cred.session } : null;
+}
+
 /** POST /v1/client/company {key}: the page, or {error}. */
 export async function readCompany(key, fetchFn = globalThis.fetch) {
-  if (!HEX32.test(String(key || ""))) return { error: "not_found" };
+  const who = companyWho(key);
+  if (!who) return { error: "not_found" };
   try {
-    const got = await post(COMPANY_API, { key }, fetchFn);
+    const got = await post(COMPANY_API, who, fetchFn);
     if (!got.ok || !got.body || typeof got.body !== "object") return { error: got.ok ? "fail" : portalError(got) };
     return cleanCompany(got.body);
   } catch {
@@ -469,10 +477,11 @@ export async function readCompany(key, fetchFn = globalThis.fetch) {
 
 /** POST /v1/client/company/report {key, month}: the report, or {error}. */
 export async function readCompanyReport(key, month, fetchFn = globalThis.fetch) {
-  if (!HEX32.test(String(key || ""))) return { error: "not_found" };
+  const who = companyWho(key);
+  if (!who) return { error: "not_found" };
   if (!YM.test(String(month || ""))) return { error: "fail" };
   try {
-    const got = await post(COMPANY_REPORT_API, { key, month }, fetchFn);
+    const got = await post(COMPANY_REPORT_API, { ...who, month }, fetchFn);
     if (!got.ok || !got.body || typeof got.body !== "object") return { error: got.ok ? "fail" : portalError(got) };
     return { ...got.body, rows: Array.isArray(got.body.rows) ? got.body.rows.slice(0, 1000) : [], costCentres: Array.isArray(got.body.costCentres) ? got.body.costCentres.slice(0, 60) : [] };
   } catch {
@@ -482,9 +491,10 @@ export async function readCompanyReport(key, month, fetchFn = globalThis.fetch) 
 
 /** The report as a PDF file; null when it could not be had. */
 export async function companyReportPdf(key, month, fetchFn = globalThis.fetch) {
-  if (!HEX32.test(String(key || "")) || !YM.test(String(month || ""))) return null;
+  const who = companyWho(key);
+  if (!who || !YM.test(String(month || ""))) return null;
   try {
-    const res = await fetchFn(COMPANY_REPORT_PDF_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, month }) });
+    const res = await fetchFn(COMPANY_REPORT_PDF_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...who, month }) });
     if (!res.ok) return null;
     return await res.blob();
   } catch {
@@ -498,9 +508,10 @@ export async function companyReportPdf(key, month, fetchFn = globalThis.fetch) {
  * open, or the link went), off, expired, busy or fail.
  */
 export async function signCompanySlip(key, slip, name, packed, fetchFn = globalThis.fetch) {
-  if (!HEX32.test(String(key || "")) || !HEX32.test(String(slip || ""))) return { error: "gone" };
+  const who = companyWho(key);
+  if (!who || !HEX32.test(String(slip || ""))) return { error: "gone" };
   try {
-    const got = await post(COMPANY_SLIP_API, { key, slip, name: String(name).trim(), strokes: packed }, fetchFn);
+    const got = await post(COMPANY_SLIP_API, { ...who, slip, name: String(name).trim(), strokes: packed }, fetchFn);
     if (got.ok && got.body) return got.body;
     if (got.status === 409) return { error: "signed" };
     if (got.status === 400) return { error: "need_more" };
