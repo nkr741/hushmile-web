@@ -41,3 +41,37 @@ test("map settings: a free, keyless style; no Indic labels MapLibre would break"
   assert.match(mapConfig.styles.light, /^https:\/\/tiles\.openfreemap\.org\//);
   assert.ok(!JSON.stringify(mapConfig.labels).includes("nonlatin"));
 });
+
+// Milestone map (Dec 2026): km stones and the road split at the vehicle.
+import { nearestOnRoute, routeKm, routeStones, stoneStepKm, stoneSvg } from "../map-view.js";
+
+const road = Array.from({ length: 19 }, (_, i) => [17.44 + i * 0.01, 78.5]);
+
+test("stones stand every round number of km, none at the start or end", () => {
+  assert.ok(Math.abs(routeKm(road) - 20) < 0.2);
+  assert.equal(stoneStepKm(18.4), 5);
+  assert.equal(stoneStepKm(420), 100);
+  assert.deepEqual(routeStones(road).map((s) => s.km), [5, 10, 15]);
+  assert.deepEqual(routeStones([[17.44, 78.5], [17.45, 78.5]]), [], "a short road has none");
+});
+
+test("the route splits at the vehicle: green behind, blue ahead", () => {
+  const near = nearestOnRoute(road, [17.5, 78.501]);
+  assert.equal(near.index, 6);
+  assert.ok(Math.abs(near.km - 6.67) < 0.1);
+  const f = mapFeatures({ route: road, trail: [], last: { lat: 17.5, lng: 78.5 } });
+  assert.equal(f.behind.features[0].geometry.coordinates.length, 7);
+  assert.equal(f.ahead.features[0].geometry.coordinates.length, 13);
+  const none = mapFeatures({ route: road, trail: [], last: null });
+  assert.equal(none.behind.features.length, 0);
+  assert.equal(none.ahead.features[0].geometry.coordinates.length, 19);
+});
+
+test("a passed stone is green, one ahead is blue, in both themes", () => {
+  const c = mapConfig.colors;
+  assert.match(stoneSvg(5, true, c), new RegExp(c.driven));
+  assert.match(stoneSvg(10, false, c), new RegExp(c.route));
+  assert.match(stoneSvg(5, true, c, true), new RegExp(c.drivenDark));
+  assert.match(stoneSvg(10, false, c, true), new RegExp(c.routeDark));
+  assert.match(stoneSvg(150, false, c), />150</);
+});
