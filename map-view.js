@@ -178,7 +178,7 @@ function maplibreMap(gl, el) {
         } catch {}
       }
     }
-    const casing = isDark ? "#0b1220" : "#ffffff";
+    const casing = isDark ? "#0a1828" : "#ffffff";
     for (const id of ["route", "driven", "dots", "halo"]) map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "halo", type: "circle", source: "halo", paint: { "circle-color": colors.driven, "circle-opacity": 0.14, "circle-stroke-color": colors.driven, "circle-stroke-opacity": 0.4, "circle-stroke-width": 1, "circle-radius": 0 } });
     map.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": casing, "line-width": 9 } });

@@ -76,13 +76,17 @@ function show(state) {
   const waiting = state.waiting === true;
   $("status").classList.toggle("waiting", waiting);
   $("status").style.setProperty("--tone", `var(--${state.tone})`);
-  $("band").textContent = waiting ? t.waitingLabel() : state.arrived ? t.webReachedDest() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
+  $("status").style.setProperty("--tone-g", `var(--${state.tone}-g)`);
+  paintMilestone(state, waiting);
+  // A late trip is amber like a check-in, but its band says what it is.
+  $("band").textContent = state.band ? state.band : waiting ? t.waitingLabel() : state.arrived ? t.webReachedDest() : state.title === "Delayed" ? t.webBandLate() : bands[state.tone] ? t[bands[state.tone]]() : t.webJourney();
   $("sentence").textContent = state.sentence;
   $("body").textContent = state.body || "";
   $("body").hidden = !state.body;
   $("status").querySelector(".facts").hidden = waiting;
   $("last").textContent = t.lastUpdate({ at: state.lastUpdate ? `${clock(state.lastUpdate)} · ${t.minAgo({ n: Math.floor((Date.now() - state.lastUpdate) / 60000) })}` : t.notYetReceived() });
-  $("left").textContent = state.kmLeft != null ? t.kmLeft({ km: state.kmLeft < 10 ? state.kmLeft.toFixed(1) : String(Math.round(state.kmLeft)) }) : "";
+  // The km left is on the stone now; the fact stays only when no stone shows.
+  $("left").textContent = state.kmLeft != null && !(state.totalKm > 0) ? t.kmLeft({ km: kmFigure(state.kmLeft) }) : "";
   const roads = $("roads");
   roads.replaceChildren(...(state.roads || []).map((line) => Object.assign(document.createElement("div"), { textContent: line })));
   roads.hidden = !(state.roads || []).length;
@@ -101,6 +105,40 @@ function show(state) {
   $("share-until").hidden = !state.shareUntil;
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
+}
+
+const kmFigure = (km) => (km < 10 ? km.toFixed(1) : String(Math.round(km)));
+
+/** Milestone redesign: the roadside km stone (km left), the reach-by time and
+ * the road strip from start to end, in the trip's state colour, as in the app. */
+function paintMilestone(state, waiting) {
+  const stone = $("ms-stone");
+  const hasKm = !waiting && state.kmLeft != null && !state.arrived;
+  stone.hidden = !hasKm;
+  if (hasKm) {
+    const fig = kmFigure(state.kmLeft);
+    $("ms-km").textContent = fig;
+    $("ms-unit").textContent = t.msKm();
+    stone.setAttribute("aria-label", state.to ? t.msKmLeftTo({ km: fig, place: state.to }) : t.kmLeft({ km: fig }));
+  }
+  const reach = $("ms-reach");
+  reach.hidden = !(state.live && state.etaAt);
+  if (!reach.hidden) {
+    $("ms-reach-lead").textContent = t.msReachBy();
+    $("ms-reach-time").textContent = clock(state.etaAt);
+  }
+  const strip = $("ms-strip");
+  const total = state.totalKm;
+  strip.hidden = waiting || !(total > 0) || state.kmLeft == null;
+  if (strip.hidden) return;
+  const done = Math.min(1, Math.max(0, (total - state.kmLeft) / total));
+  $("ms-done").style.width = `${(done * 100).toFixed(1)}%`;
+  $("ms-dot").style.left = `${(done * 100).toFixed(1)}%`;
+  strip.classList.toggle("stale", !state.live);
+  strip.setAttribute("role", "img");
+  strip.setAttribute("aria-label", t.msKmDone({ km: kmFigure(total - state.kmLeft) }));
+  $("ms-from").textContent = state.from || "";
+  $("ms-to").textContent = state.to || "";
 }
 
 /** The company trip's stops in order; a tick once the driver reached one. */
@@ -369,6 +407,8 @@ async function refreshDrop() {
   if (!dropKey) return;
   const got = await readDrop(dropKey);
   if (got) lastDrop = got;
+  // The drop-off-only page has nothing else on it: say it keeps trying.
+  else if (!lastDrop && !current) $("sentence").textContent = t.webDropRetry();
   paintDrop();
   if (dropDone(lastDrop)) clearInterval(dropTimer);
 }
@@ -402,7 +442,8 @@ function showPassStopped() {
   streamFor = "";
   current = null;
   for (const id of ["map-box", "help", "sos", "trip", "night", "stops", "pass"]) $(id).hidden = true;
-  show({ tone: "quiet", sentence: passLine(lastPass), lastUpdate: null, kmLeft: null, battery: null, waiting: true });
+  // Not "Waiting": nothing more is coming on this link.
+  show({ tone: "quiet", band: t.webBandStopped(), sentence: passLine(lastPass), lastUpdate: null, kmLeft: null, battery: null });
 }
 
 function paintFamily() {
@@ -584,7 +625,14 @@ function start(input) {
   if (page) { location.replace(page); return; }
   const { code: shown, key, drop, family } = readInput(input);
   if (!shown && drop) return startDropOnly(drop);
-  if (bareCode(shown).length !== 8) return;
+  if (bareCode(shown).length !== 8) {
+    // Typed something that is not a whole code: say so instead of doing nothing.
+    if (String(input || "").trim()) {
+      $("enter").textContent = t.webBadCode();
+      $("enter").hidden = false;
+    }
+    return;
+  }
   if (shown !== current) {
     mapView?.reset();
   }

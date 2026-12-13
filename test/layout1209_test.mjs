@@ -19,8 +19,8 @@ test("privacy: long code values (URLs) wrap", () => {
 
 test("check: footer links use a 4.5:1 link colour in light and dark", () => {
   const c = read("check.html");
-  assert.match(c, /--link:#1f5ae0;/);
-  assert.match(c, /--link:#8fb0ff;/);
+  assert.match(c, /--link:#0862c6;/);
+  assert.match(c, /--link:#5caeff;/);
   assert.match(c, /footer a \{ color: var\(--link\); \}/);
 });
 
@@ -38,6 +38,6 @@ test("duty: a long one-word title (Tamil) wraps at 320px", () => {
 
 test("check: status colours keep 4.5:1 on the dark card; the alarm card keeps white on red", () => {
   const c = read("check.html");
-  assert.match(c, /--good:#4cc38a; --warn:#f0a43a; --bad:#ff8a7a;/);
-  assert.match(c, /\.card\.alarm \{ background: #b42318; color: #fff;/);
+  assert.match(c, /--good:#3ccb94; --warn:#f5b240; --bad:#ff7b86;/);
+  assert.match(c, /\.card\.alarm \{ background: #be2836; color: #fff;/);
 });
