@@ -27,6 +27,14 @@
     .facts { display:grid; grid-template-columns: max-content 1fr; gap: 4px 14px; } .facts dt { color: var(--muted); } .facts dd { margin:0; font-weight:600; }
     .big { font-size: 1.3rem; font-weight: 800; letter-spacing: .03em; } .small { color: var(--muted); font-size: .92rem; }
     .links { display:flex; flex-wrap:wrap; gap: 8px; margin: 12px 0; }
+    /* corp117: boarding code, help, next shift and pickup change parts. */
+    a.btn { display:flex; align-items:center; justify-content:center; text-align:center; text-decoration:none; font-weight:700; min-height:56px; padding: 0 18px; border-radius: 14px; border:2px solid var(--blue); background: var(--blue); color:#fff; flex: 1 1 220px; }
+    a.btn.bad, button.danger { background:#be2836; border-color:#be2836; color:#fff; } /* white on this red: 5.6:1, light and dark */
+    .code { font-size: 3rem; font-weight: 800; letter-spacing: .3em; margin: 6px 0 !important; font-variant-numeric: tabular-nums; }
+    .said { font-weight: 700; }
+    label { display:block; font-weight:600; margin: 10px 0 4px; }
+    textarea, input[type=date] { font: inherit; width: 100%; padding: 10px 12px; border-radius: 12px; border:1px solid var(--line); background: var(--card); color: var(--fg); min-height: 48px; }
+    .card a { color: var(--link); } .card a.btn { color:#fff; }
     footer { margin-top: 24px; } footer a { color: var(--link); }
   </style>
 </head>

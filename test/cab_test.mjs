@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { CAB_LANGS, CAB_STRINGS } from "../cab-i18n.js";
-import { alertView, answerText, failText, keepLooking, pickLang, post, route } from "../cab.js";
+import { alertView, answerText, boardView, changeText, checkChange, failText, istDay, keepLooking, nextView, pickLang, post, rateLink, route, writeFail } from "../cab.js";
 
 const HEX = "0123456789abcdef0123456789abcdef";
 const clock = (ms) => (ms ? `T${ms}` : "");
@@ -24,7 +24,7 @@ test("every language has every string with the same placeholders, in its own scr
       assert.ok(w, `${lang} ${key} missing`);
       assert.equal(typeof w, typeof v, `${lang} ${key} kind`);
       assert.equal(holes(w), holes(v), `${lang} ${key} placeholders`);
-      const text = typeof w === "function" ? w({ time: "9:00", min: 4, name: "Asha", client: "Acme", day: "Mon" }) : w;
+      const text = typeof w === "function" ? w({ time: "9:00", min: 4, name: "Asha", client: "Acme", day: "Mon", place: "Gate 2", reason: "far" }) : w;
       assert.match(text, scripts[lang], `${lang} ${key}`);
     }
     assert.equal(Object.keys(CAB_STRINGS[lang]).length, Object.keys(CAB_STRINGS.en).length, `${lang} has extra keys`);
@@ -32,7 +32,7 @@ test("every language has every string with the same placeholders, in its own scr
 });
 
 test("no tracking words, no place words in the cab strings", () => {
-  for (const s of Object.values(CAB_STRINGS.en).map((v) => (typeof v === "function" ? v({ time: "t", min: 1, name: "n", client: "c", day: "d" }) : v))) {
+  for (const s of Object.values(CAB_STRINGS.en).map((v) => (typeof v === "function" ? v({ time: "t", min: 1, name: "n", client: "c", day: "d", place: "p", reason: "r" }) : v))) {
     assert.doesNotMatch(s, /\blive\b|real-time|address|track/i, s);
   }
 });
@@ -98,5 +98,59 @@ test("the page keeps a strict content policy and no outside scripts", () => {
   assert.match(html, /<meta name="robots" content="noindex">/);
   assert.doesNotMatch(html, /https?:\/\/(?!api\.hushmile\.com)[^"' ]+\.js/);
   const js = readFileSync(new URL("../cab.js", import.meta.url), "utf8");
-  assert.doesNotMatch(js, /innerHTML|localStorage\.setItem\("hushmile-key|navigator\.geolocation/);
+  assert.doesNotMatch(js, /innerHTML|localStorage\.setItem\("hushmile-key/);
+  // Where the employee is: read only inside hereNow, and hereNow only runs from a tap.
+  const geo = [...js.matchAll(/navigator\.geolocation/g)].map((m) => m.index);
+  const here = js.indexOf("function hereNow()");
+  assert.ok(here > 0 && geo.length > 0);
+  for (const i of geo) assert.ok(i > here && i < js.indexOf("\n  }\n", here), "geolocation outside hereNow");
+  const lines = js.split("\n");
+  lines.forEach((l, i) => {
+    if (!l.includes("hereNow()") || l.includes("function hereNow")) return;
+    assert.match(lines.slice(Math.max(0, i - 4), i + 1).join("\n"), /onclick/, `hereNow called outside a tap: ${l.trim()}`);
+  });
+  assert.match(js, /href: "tel:112"/);
+  assert.doesNotMatch(js, /watchPosition/);
+});
+
+test("boarding code, next shift, pickup change and help texts", () => {
+  const t = CAB_STRINGS.en;
+  assert.equal(rateLink(HEX), `./check.html#r${HEX}`);
+  assert.equal(boardView(t, null), null);
+  assert.deepEqual(boardView(t, { state: "show", code: "0427" }), { tone: "good", title: t.board, code: "0427", body: t.boardBody });
+  assert.equal(boardView(t, { state: "show", code: "<b>" }), null);
+  assert.equal(boardView(t, { state: "checked" }).body, t.boardChecked);
+  assert.equal(boardView(t, { state: "locked" }).tone, "warn");
+  const fmt = (ms) => [ms > 500 ? "Tue" : "Mon", `T${ms}`];
+  assert.equal(nextView(t, null, fmt), null);
+  const open = nextView(t, { shiftAt: 100, cutoff: 40, direction: "login", canChange: true }, fmt);
+  assert.equal(open.button, "notComing");
+  assert.equal(open.said, "");
+  assert.match(open.line, /Mon/);
+  assert.match(open.note, /T40/);
+  const no = nextView(t, { shiftAt: 900, cutoff: 40, direction: "login", answer: "no", canChange: true }, fmt);
+  assert.equal(no.button, "coming");
+  assert.equal(no.said, t.saidNotComing);
+  assert.match(no.note, /T40 \(Mon\)/);
+  const late = nextView(t, { shiftAt: 100, cutoff: 40, answer: "yes", canChange: false }, fmt);
+  assert.equal(late.button, undefined);
+  assert.equal(late.note, t.tooLate);
+  const day = (d) => `D:${d}`;
+  assert.equal(changeText(t, null, day), "");
+  assert.match(changeText(t, { state: "waiting", place: "Gate 2", fromDay: "2026-12-20" }, day), /Gate 2.*D:2026-12-20/);
+  assert.match(changeText(t, { state: "accepted", place: "Gate 2", fromDay: "2026-12-20" }, day), /yes/);
+  assert.match(changeText(t, { state: "declined", place: "Gate 2", reason: "too far" }, day), /too far/);
+  const now = Date.parse("2026-12-13T20:00:00Z"); // 01:30 on the 14th in India
+  assert.equal(istDay(now), "2026-12-14");
+  assert.equal(istDay(now, 1), "2026-12-15");
+  assert.equal(checkChange(t, " a ", "2026-12-15", now), t.changeNeedPlace);
+  assert.equal(checkChange(t, "Gate 2", "2026-12-13", now), t.changeNeedDay);
+  assert.equal(checkChange(t, "Gate 2", istDay(now, 61), now), t.changeNeedDay);
+  assert.equal(checkChange(t, "Gate 2", istDay(now, 60), now), "");
+  assert.equal(writeFail(t, 409, { error: "too_late" }), t.tooLate);
+  assert.equal(writeFail(t, 409, { error: "not_running" }), t.notRunning);
+  assert.equal(writeFail(t, 429, { error: "too_soon" }), t.helpSoon);
+  assert.equal(writeFail(t, 429, {}), t.tooMany);
+  assert.equal(writeFail(t, 0, {}), t.offline);
+  for (const lang of CAB_LANGS) assert.match(CAB_STRINGS[lang].emergency + CAB_STRINGS[lang].call112, /112/, lang);
 });
