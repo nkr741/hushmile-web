@@ -67,3 +67,5 @@ any volume.
 ## Public checks (app 1.1.3)
 
 `check.html` (`check.js`, `check-i18n.js`, `passkeys.js`): invoice verify (`#i<id>`, Ed25519 signature checked in the browser), "is this my cab" (`#c<sticker>`, distance worked out in the browser, location never sent), tour self check-in (`#k<tour>.<code>`, valid for the current halt only), quote (`#q<key>`) and trip rating (`#r<dropkey>`, linked from the drop-off card after the trip). No sign-in, five languages, strict CSP. The journey page forwards these hashes to `check.html` and keeps up to 5 drop-off keys in this browser (`hushmile-pass-keys`) for the cab check.
+
+`company.html` (`company.js`, words in `words114.js`): the company page for a travel office's company client (`#m<key>`, API 1.6.10): today's and tomorrow's trips (route, time, vehicle, status), duty slips to sign with the same pad as `sign.html`, open bills and the monthly trip and safety report with a PDF. No sign-in, no employee names or phone numbers, the key only in a POST body, five languages, strict CSP. The journey page forwards `#m<key>` to it, as it does `#s<key>` (`sign.html`) and `#c<key>` (`statement.html`).
