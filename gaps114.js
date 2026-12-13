@@ -1,7 +1,7 @@
 // Watch page 1.1.4 (API 1.6.9): the family pass after the watch link
 // (".f<key>"), browser alerts (Web Push), the night check-in, stop times, and
-// the routes to the duty slip signing page (#s<key>) and the client statement
-// page (#c<key>). Families never sign in: the pass key in the link is all the
+// the routes to the duty slip signing page (#s<key>), the client statement
+// page (#c<key>) and the company page (#m<key>). Families never sign in: the pass key in the link is all the
 // server sees, always in a POST body, never in a URL.
 import { PRIMARY_RELAY, clock, language, t } from "./hushmile-viewer.js";
 import { words114 } from "./words114.js";
@@ -17,20 +17,29 @@ export const SLIP_SIGN_API = `${PRIMARY_RELAY}/v1/slip/sign`;
 export const STATEMENT_API = `${PRIMARY_RELAY}/v1/client/statement`;
 export const STATEMENT_PDF_API = `${PRIMARY_RELAY}/v1/client/statement/pdf`;
 export const ENQUIRY_API = `${PRIMARY_RELAY}/v1/family/enquiry`;
+export const COMPANY_API = `${PRIMARY_RELAY}/v1/client/company`;
+export const COMPANY_REPORT_API = `${PRIMARY_RELAY}/v1/client/company/report`;
+export const COMPANY_REPORT_PDF_API = `${PRIMARY_RELAY}/v1/client/company/report/pdf`;
+export const COMPANY_SLIP_API = `${PRIMARY_RELAY}/v1/client/company/slip`;
 export const PASS_EVERY_MS = 2 * 60000;
 
 const HEX32 = /^[0-9a-f]{32}$/;
 export const w = (key, args) => words114(language(), key, args);
 
-/** "#s<key>" opens the signing page, "#c<key>" the statement page; "" otherwise. */
+const PAGES = { s: "sign", c: "statement", m: "company" };
+
+/**
+ * "#s<key>" opens the signing page, "#c<key>" the statement page and
+ * "#m<key>" the company page; "" otherwise.
+ */
 export function pageFor(hash) {
   const h = String(hash || "").replace(/^#/, "").trim();
-  const m = /^([sc])([0-9a-fA-F]{32})$/.exec(h);
+  const m = /^([scm])([0-9a-fA-F]{32})$/.exec(h);
   if (!m) return "";
-  return `./${m[1] === "s" ? "sign" : "statement"}.html#${m[1]}${m[2].toLowerCase()}`;
+  return `./${PAGES[m[1]]}.html#${m[1]}${m[2].toLowerCase()}`;
 }
 
-/** The key after "#s" or "#c" on those pages; null when it is not one. */
+/** The key after "#s", "#c" or "#m" on those pages; null when it is not one. */
 export function pageKey(hash, kind) {
   const m = new RegExp(`^#?${kind}([0-9a-fA-F]{32})$`).exec(String(hash || "").trim());
   return m ? m[1].toLowerCase() : null;
@@ -379,4 +388,220 @@ export async function statementPdf(key, fetchFn = globalThis.fetch) {
   } catch {
     return null;
   }
+}
+
+// ---- Company page (#m<key>) -----------------------------------------------
+// A standing link the travel office shares with a company client: today's
+// and tomorrow's trips (route, time, vehicle, status; no driver phone, no
+// employee names), duty slips to sign, open bills and the monthly trip and
+// safety report. The key goes to the server only in a POST body.
+
+const YM = /^\d{4}-\d{2}$/;
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+export const TRIP_WORDS = { booked: "coBooked", on_the_way: "coOnWay", done: "coDone", cancelled: "coCancelled" };
+const ERROR_WORDS = { not_found: "coNotFound", off: "coOff", expired: "coExpired", busy: "coBusy", fail: "coFail" };
+
+/** The words for a page-wide error ("fail" when it is not one we know). */
+export const companyErrorWord = (error) => ERROR_WORDS[error] || ERROR_WORDS.fail;
+
+/** 404 not_found, 410 off or expired, 429 busy, anything else fail. */
+function portalError(got) {
+  if (got.status === 404) return "not_found";
+  if (got.status === 410) return got.body && got.body.error === "off" ? "off" : "expired";
+  if (got.status === 429) return "busy";
+  return "fail";
+}
+
+const count = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+const money = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+/** The company page as the server sent it, checked and trimmed. */
+export function cleanCompany(b) {
+  const list = (v, n) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object").slice(0, n) : []);
+  return {
+    agency: text(b.agency, 80),
+    customer: text(b.customer, 80),
+    today: YMD.test(String(b.today || "")) ? b.today : "",
+    trips: list(b.trips, 200).map((x) => ({
+      depart: num(x.depart),
+      day: YMD.test(String(x.day || "")) ? x.day : "",
+      from: text(x.from, 80),
+      to: text(x.to, 80),
+      vehicle: plateText(text(x.vehicle, 40)),
+      status: TRIP_WORDS[x.status] ? x.status : "booked",
+      people: count(x.people),
+    })),
+    slips: list(b.slips, 60).filter((x) => HEX32.test(String(x.id || ""))).map((x) => ({
+      id: x.id,
+      day: YMD.test(String(x.day || "")) ? x.day : "",
+      from: text(x.from, 80),
+      to: text(x.to, 80),
+      vehicle: text(x.vehicle, 40),
+      km: num(x.km),
+      hours: num(x.hours),
+      startAt: num(x.startAt),
+      endAt: num(x.endAt),
+    })),
+    invoices: list(b.invoices, 200).map((x) => ({
+      number: text(x.number, 40),
+      day: YMD.test(String(x.day || "")) ? x.day : "",
+      dueDay: YMD.test(String(x.dueDay || "")) ? x.dueDay : "",
+      overdue: x.overdue === true,
+      owed: money(x.owed),
+      total: money(x.total),
+    })),
+    owed: money(b.owed),
+    months: (Array.isArray(b.months) ? b.months : []).filter((m) => YM.test(String(m))).slice(0, 6),
+  };
+}
+
+/** POST /v1/client/company {key}: the page, or {error}. */
+export async function readCompany(key, fetchFn = globalThis.fetch) {
+  if (!HEX32.test(String(key || ""))) return { error: "not_found" };
+  try {
+    const got = await post(COMPANY_API, { key }, fetchFn);
+    if (!got.ok || !got.body || typeof got.body !== "object") return { error: got.ok ? "fail" : portalError(got) };
+    return cleanCompany(got.body);
+  } catch {
+    return { error: "fail" };
+  }
+}
+
+/** POST /v1/client/company/report {key, month}: the report, or {error}. */
+export async function readCompanyReport(key, month, fetchFn = globalThis.fetch) {
+  if (!HEX32.test(String(key || ""))) return { error: "not_found" };
+  if (!YM.test(String(month || ""))) return { error: "fail" };
+  try {
+    const got = await post(COMPANY_REPORT_API, { key, month }, fetchFn);
+    if (!got.ok || !got.body || typeof got.body !== "object") return { error: got.ok ? "fail" : portalError(got) };
+    return { ...got.body, rows: Array.isArray(got.body.rows) ? got.body.rows.slice(0, 1000) : [], costCentres: Array.isArray(got.body.costCentres) ? got.body.costCentres.slice(0, 60) : [] };
+  } catch {
+    return { error: "fail" };
+  }
+}
+
+/** The report as a PDF file; null when it could not be had. */
+export async function companyReportPdf(key, month, fetchFn = globalThis.fetch) {
+  if (!HEX32.test(String(key || "")) || !YM.test(String(month || ""))) return null;
+  try {
+    const res = await fetchFn(COMPANY_REPORT_PDF_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, month }) });
+    if (!res.ok) return null;
+    return await res.blob();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * POST /v1/client/company/slip {key, slip, name, strokes}: the signed slip,
+ * or {error}: signed (409), need_more (400), gone (404: the slip is no longer
+ * open, or the link went), off, expired, busy or fail.
+ */
+export async function signCompanySlip(key, slip, name, packed, fetchFn = globalThis.fetch) {
+  if (!HEX32.test(String(key || "")) || !HEX32.test(String(slip || ""))) return { error: "gone" };
+  try {
+    const got = await post(COMPANY_SLIP_API, { key, slip, name: String(name).trim(), strokes: packed }, fetchFn);
+    if (got.ok && got.body) return got.body;
+    if (got.status === 409) return { error: "signed" };
+    if (got.status === 400) return { error: "need_more" };
+    if (got.status === 404) return { error: "gone" };
+    return { error: portalError(got) };
+  } catch {
+    return { error: "fail" };
+  }
+}
+
+/** "Dec 2026" from "2026-12", month names in the reader's language. */
+export function monthText(ym) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ""));
+  if (!m || +m[2] < 1 || +m[2] > 12) return ym || "";
+  return `${t.monthsShort().split(" ")[+m[2] - 1]}${NBSP}${m[1]}`;
+}
+
+const round1 = (v) => String(Math.round((Number(v) || 0) * 10) / 10);
+
+/** One trip on the company page: "Today · 9:30 am · A → B" and its status. */
+export function companyTripLine(trip, today) {
+  const when = trip.day && trip.day === today ? w("coToday") : trip.day && trip.day > today ? w("coTomorrow") : dayText(trip.day);
+  const left = [when, trip.depart ? clock(trip.depart) : "", [trip.from, trip.to].filter(Boolean).join(" → ")].filter(Boolean).join(" · ");
+  const right = [trip.vehicle, w(TRIP_WORDS[trip.status] || "coBooked"), trip.people ? w("coPeople", { n: trip.people }) : ""].filter(Boolean).join(" · ");
+  return { left, right, late: trip.status === "cancelled" };
+}
+
+/** One duty slip waiting: "11 Jan 2027 · A → B" and "TS09 AB 1234 · 42 km". */
+export function companySlipLine(slip) {
+  return {
+    left: [dayText(slip.day), [slip.from, slip.to].filter(Boolean).join(" → ")].filter(Boolean).join(" · "),
+    right: [plateText(slip.vehicle), slip.km ? w("coKm", { n: round1(slip.km) }) : ""].filter(Boolean).join(" · "),
+  };
+}
+
+/** One open bill: number and day, then total, what is still owed and the due day. */
+export function companyBillLine(v) {
+  const due = v.dueDay ? (v.overdue ? `${w("stOverdue")} · ${w("stDue", { day: dayText(v.dueDay) })}` : w("stDue", { day: dayText(v.dueDay) })) : "";
+  return {
+    left: [v.number, dayText(v.day)].filter(Boolean).join(" · "),
+    right: [rupees(v.total), v.owed > 0 && v.owed !== v.total ? w("stOwed", { amount: rupees(v.owed) }) : "", due].filter(Boolean).join(" · "),
+    late: v.overdue && v.owed > 0,
+  };
+}
+
+/**
+ * The report's sums as label/value rows. Safety lines show when they apply:
+ * check-ins only with night trips, escort and drop-off code only when the
+ * office's rules asked for them, SOS, no-shows and gaps only when any.
+ */
+export function reportFacts(rep) {
+  const r = rep || {};
+  const n = (k) => count(r[k]);
+  const rows = [
+    [w("coRTrips"), String(n("trips")), false],
+    [w("coDone"), String(n("done")), false],
+  ];
+  if (n("cancelled")) rows.push([w("coCancelled"), String(n("cancelled")), false]);
+  if (n("open")) rows.push([w("coOpen"), String(n("open")), false]);
+  if (n("onTime") + n("late")) rows.push([w("coROnTime"), `${n("onTimePct")}%`, false]);
+  if (n("late") && n("avgLateMin")) rows.push([w("coRAvgLate"), w("coMin", { n: n("avgLateMin") }), false]);
+  if (n("night")) {
+    rows.push([w("coRNight"), String(n("night")), false]);
+    rows.push([w("coRCheckin"), String(n("checkinDone")), false]);
+    if (n("checkinMissed")) rows.push([w("coRCheckinMissed"), String(n("checkinMissed")), true]);
+  }
+  if (n("escortMissing")) rows.push([w("coREscortMissing"), String(n("escortMissing")), true]);
+  if (n("dropCodeNeeded")) {
+    rows.push([w("coRDropOk"), String(n("dropCodeVerified")), false]);
+    if (n("dropCodeMissing")) rows.push([w("coRDropMissing"), String(n("dropCodeMissing")), true]);
+  }
+  if (n("sos")) rows.push([w("coRSos"), String(n("sos")), true]);
+  if (n("noShows")) rows.push([w("coRNoShows"), String(n("noShows")), false]);
+  if (n("gaps")) rows.push([w("coRGaps"), String(n("gaps")), false]);
+  rows.push([w("coRKm"), round1(r.km), false]);
+  if (n("ruleGaps")) rows.push([w("coRRuleGaps"), String(n("ruleGaps")), true]);
+  return rows;
+}
+
+/** Trips and km per cost centre ("-" is the trips with none). */
+export function costCentreLines(rep) {
+  return (rep && Array.isArray(rep.costCentres) ? rep.costCentres : []).filter((c) => c && typeof c.name === "string").map((c) => ({
+    left: c.name === "-" || !c.name ? w("coNoCostCentre") : text(c.name, 40),
+    right: w("coCcLine", { trips: count(c.trips), km: round1(c.km) }),
+  }));
+}
+
+/** One trip of the report: day, time and route, then status and what went wrong. */
+export function reportRowLine(r) {
+  const flags = [];
+  if (r.status === "done") flags.push(r.lateMin > 0 ? w("coLate", { n: count(r.lateMin) }) : r.onTime === true ? w("coROnTime") : w("coDone"));
+  else flags.push(w(r.status === "cancelled" ? "coCancelled" : "coOpen"));
+  if (r.night === true) flags.push(w("coNight"));
+  if (r.checkin === "missed" || r.checkin === "missing") flags.push(w("coCheckinMissed"));
+  if (r.escort === "missing") flags.push(w("coREscortMissing"));
+  if (r.dropCode === "missing") flags.push(w("coRDropMissing"));
+  if (r.sos === true) flags.push(w("coRSos"));
+  const bad = r.checkin === "missed" || r.checkin === "missing" || r.escort === "missing" || r.dropCode === "missing" || r.sos === true || count(r.ruleGaps) > 0;
+  return {
+    left: [dayText(text(r.day, 10)), num(r.depart) ? clock(r.depart) : "", [text(r.from, 80), text(r.to, 80)].filter(Boolean).join(" → ")].filter(Boolean).join(" · "),
+    right: [plateText(text(r.vehicle, 40)), ...flags].filter(Boolean).join(" · "),
+    late: bad,
+  };
 }

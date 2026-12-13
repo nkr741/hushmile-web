@@ -23,3 +23,7 @@ button:disabled { opacity: .5; cursor: default; }
 .total { font-size: 1.6rem; font-weight: 800; }
 [hidden] { display: none !important; }
 .pad-label { margin: 14px 0 6px; }
+.card h3 { margin: 16px 0 6px; font-size: 1.05rem; }
+button.quiet[aria-pressed="true"] { background: var(--blue); color: #fff; border-color: var(--blue); }
+.list li > span { min-width: 0; }
+.list li .act { margin-left: auto; }

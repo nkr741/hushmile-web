@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.hushmile.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./page114.css">
+  <title>Hushmile · Company page</title>
+</head>
+<body>
+  <main>
+    <header><div class="mark" aria-hidden="true">H</div><h1 id="title">Company page</h1><label><span id="lang-label" class="muted">Language</span> <select id="lang"></select></label></header>
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+    <div id="retry-row" class="row" hidden><button type="button" id="retry">Try again</button></div>
+
+    <section id="head" class="card" hidden>
+      <h2 id="agency"></h2>
+      <p id="customer"></p>
+      <dl class="facts"><dt id="owed-label">Amount owed</dt><dd id="owed" class="total"></dd></dl>
+    </section>
+
+    <section id="trips" class="card" hidden aria-labelledby="trips-title">
+      <h2 id="trips-title">Today and tomorrow</h2>
+      <p id="trips-none" class="muted" hidden></p>
+      <ul id="trip-list" class="list"></ul>
+    </section>
+
+    <section id="slips" class="card" hidden aria-labelledby="slips-title">
+      <h2 id="slips-title">Duty slips to sign</h2>
+      <p id="slips-none" class="muted" hidden></p>
+      <ul id="slip-list" class="list"></ul>
+    </section>
+
+    <section id="signing" class="card" hidden aria-labelledby="slip-head">
+      <h2 id="slip-head"></h2>
+      <p id="slip-lead" class="muted"></p>
+      <dl id="slip-facts" class="facts"></dl>
+      <label for="name" id="name-label" class="pad-label">Your name</label>
+      <input id="name" autocomplete="name" maxlength="60">
+      <p id="pad-label" class="pad-label">Sign here</p>
+      <canvas id="pad" class="pad" aria-labelledby="pad-label"></canvas>
+      <div class="row"><button type="button" id="back" class="quiet">Back</button><button type="button" id="clear" class="quiet">Clear</button><button type="button" id="sign">Sign</button></div>
+      <p id="no-photo" class="muted"></p>
+    </section>
+
+    <section id="bills" class="card" hidden aria-labelledby="bills-title">
+      <h2 id="bills-title">Open bills</h2>
+      <p id="bills-none" class="muted" hidden></p>
+      <ul id="bill-list" class="list"></ul>
+    </section>
+
+    <section id="report" class="card" hidden aria-labelledby="report-title">
+      <h2 id="report-title">Monthly trip and safety report</h2>
+      <div id="months" class="row" role="group" aria-labelledby="report-title"></div>
+      <p id="report-msg" class="msg" role="status" aria-live="polite"></p>
+      <div id="report-retry-row" class="row" hidden><button type="button" id="report-retry" class="quiet">Try again</button></div>
+      <div id="report-body" hidden>
+        <dl id="report-facts" class="facts"></dl>
+        <p id="report-rules" class="muted" hidden></p>
+        <h3 id="cc-title" hidden></h3>
+        <ul id="cc-list" class="list"></ul>
+        <ul id="row-list" class="list"></ul>
+        <div class="row"><button type="button" id="pdf">Download PDF</button></div>
+      </div>
+    </section>
+
+    <p id="note" class="muted"></p>
+    <p class="muted"><a id="privacy" href="./privacy.html">Privacy</a></p>
+  </main>
+  <script type="module" src="./company.js"></script>
+</body>
+</html>
