@@ -4,7 +4,9 @@
 //                     The 1.1.4 windshield QR is watch.hushmile.com/v?t=<sticker>.<sig> (v.html moves it here).
 //   #k<tour>.<code>   back at the vehicle (self check-in at a tour halt)
 //   #q<key>           a quote from the agency
-//   #r<dropkey>       rate the trip (from the passenger's drop-off link)
+//   #r<dropkey>       rate the trip (from the passenger's drop-off link); after a
+//                     5-star rating of a trip that reached safely, the agency's
+//                     Google review link (app 1.1.5)
 //   #b<id>            is this duty slip genuine and unchanged (1.1.4)
 //   #p<proof>         is this verified trip genuine (the app's "Share verified trip";
 //                     verify.html#<proof> moves it here)
@@ -149,6 +151,31 @@ export function cabFamilyView(t, v) {
   if (v.family === "match") return { tone: "good", title: t.cabFamMatch, body: t.cabFamMatchBody({ plate }) };
   if (v.family === "other") return { tone: "bad", title: t.cabFamOther, body: t.cabFamOtherBody({ plate, booked: (v.familyBooked || []).map(plateText).join(", ") }), alarm: true };
   return null;
+}
+
+/** App 1.1.5: the agency's Google review link, only an https link on
+ * Google's own review hosts (the server checks the same). Else null. */
+export function reviewLinkOK(raw) {
+  let u;
+  try { u = new URL(String(raw || "").trim()); } catch { return null; }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+  const host = u.hostname.toLowerCase(), path = u.pathname;
+  if (["g.page", "maps.app.goo.gl", "search.google.com", "maps.google.com"].includes(host)) return path.length > 1 ? u.href : null;
+  if (["google.com", "www.google.com", "google.co.in", "www.google.co.in"].includes(host)) return path === "/maps" || path.startsWith("/maps/") ? u.href : null;
+  return null;
+}
+
+/** Whether a rating earns the review button: 5 stars for the driver and
+ * the trip (the server also checks that the trip reached safely). */
+export function fiveStars(mine) {
+  return !!mine && mine.driverStars === 5 && mine.tripStars === 5;
+}
+
+/** The answer of POST /rate/review -> the link to offer, or null. */
+export function reviewOffer(res) {
+  if (!res || res.status !== 200 || !res.body || res.body.offer !== true) return null;
+  const link = reviewLinkOK(res.body.link);
+  return link ? { link, agency: String(res.body.agency || "") } : null;
 }
 
 export function pickLang(saved, prefs) {
@@ -378,6 +405,16 @@ if (typeof document !== "undefined") {
     const comment = el("textarea", { maxlength: "300", rows: "3", "aria-label": t.rComment });
     comment.value = mine.comment || "";
     const note = el("p", { class: "small" });
+    // App 1.1.5: after a 5-star rating of a trip that reached safely, the
+    // agency's Google review link (lower ratings stay with the agency only).
+    let review = null;
+    const askReview = async () => {
+      if (!fiveStars(v.mine)) { review = null; return; }
+      review = reviewOffer(await post("/rate/review", { key: r.key, device }));
+    };
+    const reviewBox = () => review && el("section", { class: "card good", role: "status" },
+      el("p", {}, t.rReviewAsk({ agency: review.agency })),
+      el("div", { class: "links" }, el("a", { class: "btn", href: review.link, target: "_blank", rel: "noopener noreferrer" }, t.rReviewButton)));
     const paint = () => {
       const canEdit = v.state === "open" && (!v.mine || v.canEdit);
       const parts = [el("h2", {}, t.rTitle), stars("driver", t.rDriver({ name: v.driver || "" })), stars("trip", t.rTrip),
@@ -386,14 +423,17 @@ if (typeof document !== "undefined") {
       if (canEdit) parts.push(el("button", { type: "button", onclick: send }, t.rSend));
       else if (v.mine) note.textContent = t.rLocked;
       if (v.editUntil && canEdit && v.mine) parts.push(el("p", { class: "small" }, t.rEdit({ time: clock(v.editUntil) })));
+      const box = reviewBox();
+      if (box) parts.push(box);
       out.replaceChildren(...parts);
     };
     const send = async () => {
       if (!pick.driver || !pick.trip) { note.textContent = t.rNeedStars; return; }
       const res2 = await post("/rate", { key: r.key, device, driverStars: pick.driver, tripStars: pick.trip, reasons: [...pick.reasons], comment: comment.value.trim().slice(0, 300) });
-      if (res2.status === 200) { v.mine = { driverStars: pick.driver, tripStars: pick.trip }; v.canEdit = true; v.editUntil = res2.body.editUntil; paint(); note.textContent = t.rSaved; return; }
+      if (res2.status === 200) { v.mine = { driverStars: pick.driver, tripStars: pick.trip }; v.canEdit = true; v.editUntil = res2.body.editUntil; await askReview(); paint(); note.textContent = t.rSaved; return; }
       note.textContent = res2.body.error === "rating_locked" ? t.rLocked : res2.body.error === "rating_closed" ? t.rClosed : failText(res2);
     };
+    await askReview();
     paint();
   }
 

@@ -14,6 +14,11 @@ export const SIGN_MANY_API = `${PRIMARY_RELAY}/v1/client/company/slips/sign`;
 export const MORE_API = `${PRIMARY_RELAY}/v1/client/company/more`;
 export const SIGN_MANY_MAX = 50;
 export const SESSION_STORE = "hushmile-company-session";
+// Bills explained, purchase orders, CO₂ report and cab requests (app 1.1.5).
+// It reads the same tab's sign-in (the same SESSION_STORE), so a signed-in
+// person opens it without signing in again; the company link passes its key.
+export const MONEY_PAGE = "./company-money.html";
+const MONEY_SEES = ["invoices", "pos", "report", "trips"];
 
 const HEX32 = /^[0-9a-f]{32}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -215,3 +220,13 @@ export function signInWord(error) {
 }
 
 export { monthText };
+
+/** Where the company travel page link goes: with #m<key> for the company link, plain for a signed-in person. */
+export function moneyLink(key) {
+  return typeof key === "string" && HEX32.test(key) ? `${MONEY_PAGE}#m${key}` : MONEY_PAGE;
+}
+
+/** Whether the company travel page has anything this way in may see. */
+export function seesMoney(seesFn) {
+  return MONEY_SEES.some((what) => seesFn(what));
+}
