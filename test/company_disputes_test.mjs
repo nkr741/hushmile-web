@@ -148,3 +148,12 @@ test("the page: strict CSP, its own script, no outside scripts, nothing private 
   // the page never asks for names, phones or booking ids
   for (const word of ["employee", "phone", "booking"]) assert.doesNotMatch(js.replace(/^\/\/.*$/gm, ""), new RegExp(`\\.${word}`, "i"), word);
 });
+
+test("a trip line with no tolls or parking shows the fare alone", () => {
+  for (const l of CD_LANGS) assert.ok(CD_STRINGS[l].fareOnly, l);
+  const t = CD_STRINGS.en;
+  const none = lineView(t, { hasFare: true, fare: 1200, charges: 0 }, true).money;
+  assert.ok(!/tolls/.test(none), none);
+  const some = lineView(t, { hasFare: true, fare: 1200, charges: 150 }, true).money;
+  assert.match(some, /tolls and parking/);
+});

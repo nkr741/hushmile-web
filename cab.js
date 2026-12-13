@@ -81,7 +81,7 @@ export function nextView(t, n, fmt) {
   if (!n || !n.shiftAt) return null;
   const [day, time] = fmt(n.shiftAt);
   const said = n.answer === "no" ? t.saidNotComing : n.answer === "yes" ? t.saidComing : "";
-  const v = { line: `${t.nextLine({ day, time })} ${n.direction === "logout" ? t.drop : t.pickup}`, said, tone: n.answer === "no" ? "warn" : "quiet" };
+  const v = { line: `${n.direction === "logout" ? t.drop : t.pickup}: ${t.nextLine({ day, time })}`, said, tone: n.answer === "no" ? "warn" : "quiet" };
   if (n.canChange) {
     v.button = n.answer === "no" ? "coming" : "notComing";
     v.note = t.untilCut({ time: fmt(n.cutoff)[1] + (fmt(n.cutoff)[0] !== day ? ` (${fmt(n.cutoff)[0]})` : "") });

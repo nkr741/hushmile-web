@@ -127,6 +127,7 @@ test("boarding code, next shift, pickup change and help texts", () => {
   assert.equal(open.button, "notComing");
   assert.equal(open.said, "");
   assert.match(open.line, /Mon/);
+  assert.ok(open.line.startsWith(`${t.pickup}: `), open.line);
   assert.match(open.note, /T40/);
   const no = nextView(t, { shiftAt: 900, cutoff: 40, direction: "login", answer: "no", canChange: true }, fmt);
   assert.equal(no.button, "coming");

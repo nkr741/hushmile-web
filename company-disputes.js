@@ -102,7 +102,7 @@ export function lineView(t, l, money, lang = "en") {
     ref: String(l.ref || ""),
     head: fmt(t.tripLine, { day: dayLabel(l.day, lang), from: l.from || "", to: l.to || "", vehicle: l.vehicle || "" }),
     km: fmt(t.kmWait, { km: Number(l.km || 0).toLocaleString("en-IN", { maximumFractionDigits: 1 }), min: Number(l.waitMin || 0) }),
-    money: money ? (l.hasFare ? fmt(t.fareLine, { fare: rupees(l.fare), charges: rupees(l.charges) }) : t.noFare) : "",
+    money: money ? (l.hasFare ? (Number(l.charges) > 0 ? fmt(t.fareLine, { fare: rupees(l.fare), charges: rupees(l.charges) }) : fmt(t.fareOnly, { fare: rupees(l.fare) })) : t.noFare) : "",
   };
 }
 
