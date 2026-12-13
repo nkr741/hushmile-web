@@ -19,7 +19,8 @@ const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z]+):(#[0-9
 
 test("no page keeps the old blue palette", () => {
   for (const f of [...pages, "map-config.js", "map-view.js", "sign.js"]) {
-    const s = read(f).toLowerCase();
+    // The "H" logo tile keeps its own blue (Naveen, 13 Dec: don't change the logo).
+    const s = read(f).toLowerCase().replace(/\.mark \{[^}]*\}/g, "");
     for (const old of ["#2d69fc", "#16181d", "#061018", "#b42318", "#0e7c66", "#8ab0ff", "#1f5ae0"]) assert.ok(!s.includes(old), `${f} still has ${old}`);
   }
 });
@@ -50,4 +51,10 @@ test("the family page uses the app's colours", () => {
   assert.match(s, /--bg:#f4f7fb; --card:#ffffff; --fg:#10243a;/);
   assert.match(s, /--calm:#047655; --checkin:#965800; --help:#be2836;/);
   assert.match(read("map-config.js"), /route: "#087ff5", driven: "#047655"/);
+});
+
+test("the H logo tile keeps its original blue on every page that shows it", () => {
+  for (const f of ["index.html", "check.html", "tour.html", "board.html", "page114.css"]) {
+    assert.match(read(f), /\.mark \{[^}]*background:#2d69fc/, f);
+  }
 });

@@ -4,7 +4,7 @@
 a { color: var(--link); }
 main { max-width: 640px; margin: 0 auto; padding: 16px; }
 header { display:flex; align-items:center; gap:10px; flex-wrap: wrap; } header h1 { font-size: 1.2rem; margin:0; flex:1; }
-.mark { width:36px; height:36px; border-radius:10px; background:var(--blue); color:#fff; display:grid; place-items:center; font-weight:800; }
+.mark { width:36px; height:36px; border-radius:10px; background:#2d69fc; color:#fff; display:grid; place-items:center; font-weight:800; }
 select, input { font: inherit; padding: 10px 12px; border-radius: 12px; border:1px solid var(--line); background: var(--card); color: var(--fg); min-height: 48px; max-width: 100%; }
 input { width: 100%; }
 button, .btn { font: inherit; font-weight:700; min-height:48px; padding: 0 18px; border-radius: 14px; border:0; background: var(--blue); color:#fff; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
