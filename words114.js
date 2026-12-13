@@ -148,6 +148,16 @@ export const WORDS114 = {
     coCheckinMissed: "Check-in missed",
     coCcLine: "Trips {trips} · {km} km",
     coKm: "{n} km",
+    // Family page ending, office call and footer (13 Dec 2026).
+    reachedSafe: "Reached safe",
+    shareBtn: "Share",
+    shareCopied: "Copied. Paste it in a message.",
+    shareFail: "Could not copy. Try again.",
+    shareReached: "{name} reached {to} safe at {time}. Sent with Hushmile.",
+    shareReachedNoTime: "{name} reached {to} safe. Sent with Hushmile.",
+    footSentBy: "Sent with Hushmile by {agency}.",
+    footSent: "Sent with Hushmile.",
+    footOwn: "Share your own trips free.",
   },
   hi: {
     // App 1.1.4 story items 1 to 3.
@@ -291,6 +301,16 @@ export const WORDS114 = {
     coCheckinMissed: "चेक-इन छूटी",
     coCcLine: "यात्राएँ {trips} · {km} किमी",
     coKm: "{n} किमी",
+    // Family page ending, office call and footer (13 Dec 2026).
+    reachedSafe: "सुरक्षित पहुँचे",
+    shareBtn: "शेयर करें",
+    shareCopied: "कॉपी हो गया। इसे किसी मैसेज में पेस्ट करें।",
+    shareFail: "कॉपी नहीं हुआ। फिर कोशिश करें।",
+    shareReached: "{name} {time} पर {to} सुरक्षित पहुँच गए। Hushmile से भेजा गया।",
+    shareReachedNoTime: "{name} {to} सुरक्षित पहुँच गए। Hushmile से भेजा गया।",
+    footSentBy: "{agency} ने Hushmile से भेजा।",
+    footSent: "Hushmile से भेजा गया।",
+    footOwn: "अपनी यात्राएँ भी मुफ़्त में शेयर करें।",
   },
   te: {
     // App 1.1.4 story items 1 to 3.
@@ -434,6 +454,16 @@ export const WORDS114 = {
     coCheckinMissed: "చెక్-ఇన్ తప్పింది",
     coCcLine: "ప్రయాణాలు {trips} · {km} కి.మీ.",
     coKm: "{n} కి.మీ.",
+    // Family page ending, office call and footer (13 Dec 2026).
+    reachedSafe: "సురక్షితంగా చేరారు",
+    shareBtn: "షేర్ చేయండి",
+    shareCopied: "కాపీ అయింది. మెసేజ్‌లో పేస్ట్ చేయండి.",
+    shareFail: "కాపీ కాలేదు. మళ్ళీ ప్రయత్నించండి.",
+    shareReached: "{name} {to} సురక్షితంగా చేరుకున్నారు, సమయం {time}. Hushmile ద్వారా పంపబడింది.",
+    shareReachedNoTime: "{name} {to} సురక్షితంగా చేరుకున్నారు. Hushmile ద్వారా పంపబడింది.",
+    footSentBy: "{agency} Hushmile ద్వారా పంపారు.",
+    footSent: "Hushmile ద్వారా పంపబడింది.",
+    footOwn: "మీ ప్రయాణాలు కూడా ఉచితంగా షేర్ చేయండి.",
   },
   ta: {
     // App 1.1.4 story items 1 to 3.
@@ -577,6 +607,16 @@ export const WORDS114 = {
     coCheckinMissed: "செக்-இன் தவறியது",
     coCcLine: "பயணங்கள் {trips} · {km} கி.மீ.",
     coKm: "{n} கி.மீ.",
+    // Family page ending, office call and footer (13 Dec 2026).
+    reachedSafe: "பத்திரமா வந்தாச்சு",
+    shareBtn: "பகிருங்க",
+    shareCopied: "காப்பி ஆச்சு. மெசேஜ்ல பேஸ்ட் பண்ணுங்க.",
+    shareFail: "காப்பி ஆகலை. மறுபடி முயற்சி பண்ணுங்க.",
+    shareReached: "{name} {to} பத்திரமா வந்து சேர்ந்துட்டாங்க, நேரம் {time}. Hushmile மூலம் அனுப்பப்பட்டது.",
+    shareReachedNoTime: "{name} {to} பத்திரமா வந்து சேர்ந்துட்டாங்க. Hushmile மூலம் அனுப்பப்பட்டது.",
+    footSentBy: "{agency} Hushmile மூலம் அனுப்பினாங்க.",
+    footSent: "Hushmile மூலம் அனுப்பப்பட்டது.",
+    footOwn: "உங்க பயணங்களையும் இலவசமா பகிருங்க.",
   },
   kn: {
     // App 1.1.4 story items 1 to 3.
@@ -720,6 +760,16 @@ export const WORDS114 = {
     coCheckinMissed: "ಚೆಕ್-ಇನ್ ತಪ್ಪಿದೆ",
     coCcLine: "ಪ್ರಯಾಣಗಳು {trips} · {km} ಕಿ.ಮೀ.",
     coKm: "{n} ಕಿ.ಮೀ.",
+    // Family page ending, office call and footer (13 Dec 2026).
+    reachedSafe: "ಸುರಕ್ಷಿತವಾಗಿ ತಲುಪಿದರು",
+    shareBtn: "ಹಂಚಿಕೊಳ್ಳಿ",
+    shareCopied: "ಕಾಪಿ ಆಯಿತು. ಮೆಸೇಜ್‌ನಲ್ಲಿ ಪೇಸ್ಟ್ ಮಾಡಿ.",
+    shareFail: "ಕಾಪಿ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    shareReached: "{name} {to} ಸುರಕ್ಷಿತವಾಗಿ ತಲುಪಿದ್ದಾರೆ, ಸಮಯ {time}. Hushmile ಮೂಲಕ ಕಳುಹಿಸಲಾಗಿದೆ.",
+    shareReachedNoTime: "{name} {to} ಸುರಕ್ಷಿತವಾಗಿ ತಲುಪಿದ್ದಾರೆ. Hushmile ಮೂಲಕ ಕಳುಹಿಸಲಾಗಿದೆ.",
+    footSentBy: "{agency} Hushmile ಮೂಲಕ ಕಳುಹಿಸಿದ್ದಾರೆ.",
+    footSent: "Hushmile ಮೂಲಕ ಕಳುಹಿಸಲಾಗಿದೆ.",
+    footOwn: "ನಿಮ್ಮ ಪ್ರಯಾಣಗಳನ್ನೂ ಉಚಿತವಾಗಿ ಹಂಚಿಕೊಳ್ಳಿ.",
   },
 };
 
