@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync } from "node:fs";
-import { moneyLink, seesMoney, MONEY_PAGE } from "../company116.js";
+import { moneyLink, seesMoney, MONEY_PAGE, liveLink, disputesLink, seesLive, seesDisputes, LIVE_PAGE, DISPUTES_PAGE } from "../company116.js";
 import { companyPageLink } from "../company-money.js";
 import { WORDS114 } from "../words114.js";
 import { CM_LANGS, CM_STRINGS } from "../company-money-i18n.js";
@@ -53,4 +53,21 @@ test("every page the server links to is on the site", () => {
     assert.doesNotMatch(html, /favicon\.png/, `${page} points at an icon the site does not have`);
     for (const m of html.matchAll(/(?:src|href)="\.\/([^"#?]+)"/g)) assert.ok(existsSync(new URL(`../${m[1]}`, import.meta.url)), `${page} → ${m[1]}`);
   }
+});
+
+test("the company page links the security desk and the questions on charges page", () => {
+  assert.equal(LIVE_PAGE, "./company-live.html");
+  assert.equal(DISPUTES_PAGE, "./company-disputes.html");
+  assert.equal(liveLink(KEY), `./company-live.html#m${KEY}`);
+  assert.equal(disputesLink(KEY), `./company-disputes.html#m${KEY}`);
+  assert.equal(liveLink("x\"><script>"), "./company-live.html");
+  assert.equal(disputesLink(null), "./company-disputes.html");
+  assert.equal(seesLive((w) => w === "live"), true);
+  assert.equal(seesLive((w) => w === "invoices"), false);
+  assert.equal(seesDisputes((w) => w === "slips"), true);
+  assert.equal(seesDisputes((w) => w === "invoices"), true);
+  assert.equal(seesDisputes((w) => w === "live"), false);
+  const html = read("company.html");
+  assert.match(html, /<a id="live-link" href="\.\/company-live\.html">/);
+  assert.match(html, /<a id="disputes-link" href="\.\/company-disputes\.html">/);
 });

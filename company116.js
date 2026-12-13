@@ -230,3 +230,28 @@ export function moneyLink(key) {
 export function seesMoney(seesFn) {
   return MONEY_SEES.some((what) => seesFn(what));
 }
+
+// Corporate Phase 2 pages: the security desk (live trips and alerts) and
+// questions on charges with the monthly budgets. Same key rule as moneyLink.
+export const LIVE_PAGE = "./company-live.html";
+export const DISPUTES_PAGE = "./company-disputes.html";
+
+/** The security desk page for this way in (keeps a company link's key). */
+export function liveLink(key) {
+  return typeof key === "string" && HEX32.test(key) ? `${LIVE_PAGE}#m${key}` : LIVE_PAGE;
+}
+
+/** The questions on charges page for this way in (keeps a company link's key). */
+export function disputesLink(key) {
+  return typeof key === "string" && HEX32.test(key) ? `${DISPUTES_PAGE}#m${key}` : DISPUTES_PAGE;
+}
+
+/** The security desk is for the company link and the roles the server gives "live" (admin, security). */
+export function seesLive(seesFn) {
+  return !!seesFn("live");
+}
+
+/** Questions on charges are for the roles that see duty slips or invoices. */
+export function seesDisputes(seesFn) {
+  return !!(seesFn("slips") || seesFn("invoices"));
+}
