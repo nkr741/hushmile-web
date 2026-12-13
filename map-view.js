@@ -1,6 +1,8 @@
-// The journey map on the web page: the planned route (blue, with a casing),
-// the road taken so far (green), trail dots, start and end markers, and the
-// last known place with its heading arrow and accuracy halo. MapLibre GL is
+// The journey map on the web page, in the Milestone look (Dec 2026): the road
+// ahead in blue and the road behind in green (both with a casing), the road
+// taken so far in green, km stones beside the road that turn green as the
+// vehicle passes them, trail dots, start and end markers, and the last known
+// place as a navy marker with a green halo, its heading arrow and accuracy. MapLibre GL is
 // loaded only when a map is shown; without WebGL the Leaflet map is used.
 import { mapConfig } from "./map-config.js";
 
@@ -59,12 +61,67 @@ export function markerLngLat(last) {
   return [at[1], at[0]];
 }
 
+/** The route's length in km, [[lat, lng], ...]. */
+export function routeKm(route) {
+  let m = 0;
+  for (let i = 1; i < route.length; i++) m += metresApart([route[i - 1][1], route[i - 1][0]], [route[i][1], route[i][0]]);
+  return m / 1000;
+}
+
+/** A round gap between stones that leaves at most [max] on the road. */
+export function stoneStepKm(totalKm, max = 6) {
+  for (const s of [1, 2, 5, 10, 20, 50, 100, 200, 500]) if (totalKm / s <= max) return s;
+  return 500;
+}
+
+/**
+ * Km stones along the route, as the app draws them: one every stoneStepKm,
+ * none at the start or within half a step of the end. [{ km, lat, lng }].
+ */
+export function routeStones(route, max = 6) {
+  if (route.length < 2) return [];
+  const total = routeKm(route);
+  if (total < 1.5) return [];
+  const step = stoneStepKm(total, max);
+  const out = [];
+  let next = step;
+  let walked = 0;
+  for (let i = 1; i < route.length && next <= total - step / 2; i++) {
+    const [aLat, aLng] = route[i - 1], [bLat, bLng] = route[i];
+    const seg = metresApart([aLng, aLat], [bLng, bLat]) / 1000;
+    while (seg > 0 && next <= walked + seg && next <= total - step / 2) {
+      const f = (next - walked) / seg;
+      out.push({ km: Math.round(next), lat: aLat + (bLat - aLat) * f, lng: aLng + (bLng - aLng) * f });
+      next += step;
+    }
+    walked += seg;
+  }
+  return out;
+}
+
+/** Index of the route point nearest [at] ([lat, lng]), and its km from the start. */
+export function nearestOnRoute(route, at) {
+  if (!at || route.length < 2) return null;
+  let best = Infinity, index = 0, km = 0, walked = 0;
+  for (let i = 0; i < route.length; i++) {
+    if (i > 0) walked += metresApart([route[i - 1][1], route[i - 1][0]], [route[i][1], route[i][0]]) / 1000;
+    const d = metresApart([route[i][1], route[i][0]], [at[1], at[0]]);
+    if (d < best) { best = d; index = i; km = walked; }
+  }
+  return { index, km };
+}
+
 /** GeoJSON for what the map draws (exported for tests). */
 export function mapFeatures(data) {
   const line = (pts) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.map(([lat, lng]) => [lng, lat]) } });
   const driven = [...data.trail.map(([lat, lng]) => [lat, lng]), ...(data.last ? [[data.last.lat, data.last.lng]] : [])];
+  const near = nearestOnRoute(data.route, data.last ? [data.last.lat, data.last.lng] : null);
+  const behind = near ? data.route.slice(0, near.index + 1) : [];
+  const ahead = near ? data.route.slice(near.index) : data.route;
   return {
     route: { type: "FeatureCollection", features: data.route.length > 1 ? [line(data.route)] : [] },
+    ahead: { type: "FeatureCollection", features: ahead.length > 1 ? [line(ahead)] : [] },
+    behind: { type: "FeatureCollection", features: behind.length > 1 ? [line(behind)] : [] },
     driven: { type: "FeatureCollection", features: driven.length > 1 ? [line(driven)] : [] },
     dots: { type: "FeatureCollection", features: data.trail.map(([lat, lng], i) => ({ type: "Feature", properties: { age: (i + 1) / data.trail.length }, geometry: { type: "Point", coordinates: [lng, lat] } })) },
     halo: { type: "FeatureCollection", features: data.last && data.last.acc ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [data.last.lng, data.last.lat] } }] : [] },
@@ -87,6 +144,24 @@ function pin(kind, colors) {
   el.className = `hm-pin hm-${kind}`;
   el.setAttribute("aria-hidden", "true");
   if (kind === "end") el.innerHTML = `<svg width="30" height="38" viewBox="0 0 30 38"><path d="M15 37C15 37 2 22 2 14a13 13 0 0 1 26 0c0 8-13 23-13 23z" fill="${colors.end}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>`;
+  return el;
+}
+
+/** A km stone: a rounded top, green when passed and blue when ahead. */
+export function stoneSvg(km, passed, colors, isDark = false) {
+  const cap = passed ? (isDark ? colors.drivenDark : colors.driven) : isDark ? colors.routeDark : colors.route;
+  const body = isDark ? "#1a3049" : "#ffffff";
+  const edge = isDark ? "#263f5c" : "#d3dce7";
+  const ink = isDark ? "#f1f5f9" : "#10243a";
+  const size = km >= 100 ? 7.5 : 9;
+  return `<svg width="22" height="27" viewBox="0 0 22 27"><path d="M0.5 24V11a10.5 10.5 0 0 1 21 0v13a2.5 2.5 0 0 1-2.5 2.5H3A2.5 2.5 0 0 1 .5 24z" fill="${body}" stroke="${edge}"/><path d="M0.5 11a10.5 10.5 0 0 1 21 0z" fill="${cap}"/><text x="11" y="22" text-anchor="middle" font-size="${size}" font-weight="800" font-family="Inter, system-ui, sans-serif" fill="${ink}">${Number(km)}</text></svg>`;
+}
+
+function stone(km, passed, colors, isDark) {
+  const el = document.createElement("div");
+  el.className = "hm-stone";
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = stoneSvg(km, passed, colors, isDark);
   return el;
 }
 
@@ -139,6 +214,7 @@ function maplibreMap(gl, el) {
   let fitted = false;
   let current = null;
   const markers = { start: null, end: null, vehicle: null };
+  let stones = [];
   let gliding = 0;
   const ready = new Promise((resolve) => map.on("load", resolve));
 
@@ -178,13 +254,25 @@ function maplibreMap(gl, el) {
         } catch {}
       }
     }
+    // Milestone tint: the app's pale blue-grey ground, soft water and parks.
+    const tint = isDark
+      ? { background: "#0d1b2b", water: "#0f2e4d", park: "#10301f" }
+      : { background: "#eef2f7", water: "#d3e5f8", park: "#dcefe5" };
+    for (const layer of map.getStyle().layers) {
+      try {
+        if (layer.type === "background") map.setPaintProperty(layer.id, "background-color", tint.background);
+        else if (layer.type === "fill" && /^water/.test(layer.id)) map.setPaintProperty(layer.id, "fill-color", tint.water);
+        else if (layer.type === "fill" && /park|wood|grass/.test(layer.id)) map.setPaintProperty(layer.id, "fill-color", tint.park);
+      } catch {}
+    }
     const casing = isDark ? "#0a1828" : "#ffffff";
-    for (const id of ["route", "driven", "dots", "halo"]) map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    for (const id of ["route", "ahead", "behind", "driven", "dots", "halo"]) map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "halo", type: "circle", source: "halo", paint: { "circle-color": colors.driven, "circle-opacity": 0.14, "circle-stroke-color": colors.driven, "circle-stroke-opacity": 0.4, "circle-stroke-width": 1, "circle-radius": 0 } });
     map.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": casing, "line-width": 9 } });
-    map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colors.route, "line-width": 5, "line-opacity": 0.85 } });
-    map.addLayer({ id: "driven-casing", type: "line", source: "driven", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": casing, "line-width": 8 } });
-    map.addLayer({ id: "driven", type: "line", source: "driven", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": isDark ? colors.drivenDark : colors.driven, "line-width": 4 } });
+    map.addLayer({ id: "route", type: "line", source: "ahead", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": isDark ? colors.routeDark : colors.route, "line-width": 5 } });
+    map.addLayer({ id: "behind", type: "line", source: "behind", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": isDark ? colors.drivenDark : colors.driven, "line-width": 5, "line-opacity": 0.55 } });
+    map.addLayer({ id: "driven-casing", type: "line", source: "driven", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": casing, "line-width": 9 } });
+    map.addLayer({ id: "driven", type: "line", source: "driven", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": isDark ? colors.drivenDark : colors.driven, "line-width": 5 } });
     map.addLayer({ id: "dots", type: "circle", source: "dots", paint: { "circle-radius": 4, "circle-color": isDark ? colors.drivenDark : colors.driven, "circle-opacity": ["+", 0.4, ["*", 0.55, ["get", "age"]]], "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
   });
 
@@ -208,6 +296,14 @@ function maplibreMap(gl, el) {
     };
     const first = data.route.length > 1 ? data.route[0] : null;
     const lastR = data.route.length > 1 ? data.route[data.route.length - 1] : null;
+    // Km stones: redrawn when the route or the passed count changes.
+    const near = nearestOnRoute(data.route, data.last ? [data.last.lat, data.last.lng] : null);
+    const want = routeStones(data.route).map((s) => ({ ...s, passed: Boolean(near && near.km >= s.km) }));
+    const key = (list) => list.map((s) => `${s.km}:${s.lat.toFixed(5)}:${s.lng.toFixed(5)}:${s.passed}`).join("|");
+    if (key(want) !== key(stones.map((m) => m.info))) {
+      for (const m of stones) m.marker.remove();
+      stones = want.map((info) => ({ info, marker: new gl.Marker({ element: stone(info.km, info.passed, colors, isDark), anchor: "bottom" }).setLngLat([info.lng, info.lat]).addTo(map) }));
+    }
     place("start", () => pin("start", colors), first && [first[1], first[0]]);
     place("end", () => pin("end", colors), lastR && [lastR[1], lastR[0]], { anchor: "bottom" });
     const target = markerLngLat(data.last);

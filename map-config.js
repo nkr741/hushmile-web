@@ -17,5 +17,5 @@ export const mapConfig = {
   // Hindi letters correctly, so labels in those scripts would look broken.
   labels: ["coalesce", ["get", "name:latin"], ["get", "name_en"], ["get", "name:en"], ""],
   rasterTiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-  colors: { route: "#087ff5", driven: "#047655", drivenDark: "#34c99a", stale: "#5f6e84", start: "#047655", end: "#dc3545" },
+  colors: { route: "#087ff5", driven: "#047655", drivenDark: "#34c99a", routeDark: "#5caeff", stale: "#5f6e84", start: "#047655", end: "#dc3545" },
 };
