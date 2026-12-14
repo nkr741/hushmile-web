@@ -14,7 +14,7 @@
 // No driver phone numbers, no employee names, no booking ids: the server leaves them out.
 // The pure rules below are exported for the tests (test/company_money_test.mjs).
 import { CM_LANGS, CM_STRINGS } from "./company-money-i18n.js";
-import { FILE_MS, withDeadline } from "./net1214.js";
+import { FILE_MS, busyWhile, withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 const IST_MS = 330 * 60 * 1000;
@@ -451,8 +451,9 @@ if (typeof document !== "undefined") {
     const field = (name, label, attrs = {}) => { const i = el("input", { id: `ask-${name}`, name, ...attrs }); return [el("label", { for: `ask-${name}` }, label), i]; };
     const note = el("p", { class: "small", "aria-live": "polite" });
     const list = el("div");
-    const form = el("form", { class: "ask", onsubmit: async (e) => {
+    const form = el("form", { class: "ask", onsubmit: (e) => {
       e.preventDefault();
+      return busyWhile(e.submitter || form.querySelector("[type=submit]"), async () => {
       const f = Object.fromEntries(new FormData(form).entries());
       const body = askBody(authOf(r), f);
       if (!body) { note.className = "small bad"; note.textContent = t.BadRequest; return; }
@@ -465,6 +466,7 @@ if (typeof document !== "undefined") {
         return requests(r, list);
       }
       note.className = "small bad"; note.textContent = askError(t, res);
+      });
     } },
       ...field("empCode", t.empCode, { autocomplete: "off", maxlength: "40", required: "" }),
       ...field("phoneLast4", t.phoneLast4, { inputmode: "numeric", maxlength: "4", autocomplete: "off" }),

@@ -14,3 +14,18 @@ export function withDeadline(init = {}, ms = REQUEST_MS) {
   if ((init && init.signal) || !A || typeof A.timeout !== "function") return init;
   return { ...init, signal: A.timeout(ms) };
 }
+
+/**
+ * Runs [run] with [button] disabled, once: a second tap while the first
+ * request is on its way does nothing (no second cab request, no "already
+ * open" error after a question that went through).
+ */
+export async function busyWhile(button, run) {
+  if (!button || button.disabled) return undefined;
+  button.disabled = true;
+  try {
+    return await run();
+  } finally {
+    button.disabled = false;
+  }
+}

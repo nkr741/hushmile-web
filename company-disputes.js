@@ -15,7 +15,7 @@
 // trip is named by a reference that cannot be turned back into a booking.
 // The pure rules below are exported for the tests (test/company_disputes_test.mjs).
 import { CD_LANGS, CD_STRINGS } from "./company-disputes-i18n.js";
-import { withDeadline } from "./net1214.js";
+import { busyWhile, withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 
@@ -229,14 +229,16 @@ if (typeof document !== "undefined") {
     const kind = el("select", { id: `${id}-kind`, name: "kind" }, ...KINDS.map((k) => el("option", { value: k }, t[`kind_${k}`])));
     const text = el("textarea", { id: `${id}-note`, name: "note", maxlength: "300", required: "" });
     const amount = el("input", { id: `${id}-amount`, name: "amount", inputmode: "decimal", autocomplete: "off", maxlength: "10" });
-    const form = el("form", { class: "ask", onsubmit: async (e) => {
+    const form = el("form", { class: "ask", onsubmit: (e) => {
       e.preventDefault();
-      const body = disputeBody(authOf(r), line.ref, Object.fromEntries(new FormData(form).entries()));
-      if (!body) { note.className = "small bad"; note.textContent = t.badDispute; return; }
-      const res = await post("/client/company/dispute", body);
-      if (ended(res)) return;
-      if (res.status === 200) { note.className = "small good"; note.textContent = t.sent; return setTimeout(() => load(r), 800); }
-      note.className = "small bad"; note.textContent = failText(t, { ...res, asked: "dispute" });
+      return busyWhile(e.submitter || form.querySelector("[type=submit]"), async () => {
+        const body = disputeBody(authOf(r), line.ref, Object.fromEntries(new FormData(form).entries()));
+        if (!body) { note.className = "small bad"; note.textContent = t.badDispute; return; }
+        const res = await post("/client/company/dispute", body);
+        if (ended(res)) return;
+        if (res.status === 200) { note.className = "small good"; note.textContent = t.sent; return setTimeout(() => load(r), 800); }
+        note.className = "small bad"; note.textContent = failText(t, { ...res, asked: "dispute" });
+      });
     } },
       el("label", { for: `${id}-kind` }, t.kindLabel), kind,
       el("label", { for: `${id}-note` }, t.noteLabel), text,

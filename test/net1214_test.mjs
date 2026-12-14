@@ -60,3 +60,23 @@ test("no page script calls fetch without a deadline", () => {
     }
   }
 });
+
+test("audit: a second tap while a request is on its way does nothing", async () => {
+  const { busyWhile } = await import("../net1214.js");
+  const button = { disabled: false };
+  let runs = 0, release;
+  const first = busyWhile(button, () => { runs++; return new Promise((r) => { release = r; }); });
+  assert.equal(button.disabled, true);
+  assert.equal(await busyWhile(button, async () => { runs++; }), undefined);
+  release("done");
+  assert.equal(await first, "done");
+  assert.equal(runs, 1);
+  assert.equal(button.disabled, false, "the button comes back after the answer");
+  await assert.rejects(busyWhile(button, async () => { throw new Error("x"); }));
+  assert.equal(button.disabled, false, "and after a failure");
+});
+
+test("audit: the cab request and the question on a charge send once per tap", () => {
+  assert.match(read("company-money.js"), /busyWhile\(e\.submitter[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*const res = await post\("\/client\/company\/request"/);
+  assert.match(read("company-disputes.js"), /busyWhile\(e\.submitter[^\n]*\n[^\n]*\n[^\n]*\n\s*const res = await post\("\/client\/company\/dispute"/);
+});
