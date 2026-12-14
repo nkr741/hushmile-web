@@ -130,6 +130,23 @@ export function disputeView(t, d, money, lang = "en") {
 const BUDGET_TONES = { ok: "good", near: "warn", over: "bad" };
 
 /** One budget in words. */
+/** The travel agency's person for trip questions ({name, phone, email} from the server), or null. */
+export function contactView(t, c) {
+  if (!c || typeof c !== "object") return null;
+  const name = String(c.name || "").trim();
+  const phone = String(c.phone || "").trim();
+  const email = String(c.email || "").trim();
+  const dial = phone.replace(/[^\d+]/g, "");
+  const tel = /^\+?\d{6,15}$/.test(dial) ? `tel:${dial}` : "";
+  const mail = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email) ? `mailto:${email}` : "";
+  if (!tel && !mail) return null;
+  return {
+    line: fmt(t.contactLine, { name: name || phone || email }),
+    call: tel ? { href: tel, text: fmt(t.contactCall, { phone }) } : null,
+    mail: mail ? { href: mail, text: fmt(t.contactMail, { email }) } : null,
+  };
+}
+
 export function budgetView(t, b) {
   const state = BUDGET_TONES[b.state] ? b.state : "ok";
   return {
@@ -299,6 +316,16 @@ if (typeof document !== "undefined") {
     }));
   }
 
+  // Who to call about a trip question (the office's person, else the owner); nothing when none is set.
+  function contactBox(c) {
+    const v = contactView(t, c);
+    if (!v) return null;
+    return el("section", { id: "contact", class: "panel" }, el("p", {}, el("b", {}, v.line)),
+      el("div", { class: "links" },
+        v.call ? el("a", { href: v.call.href }, v.call.text) : null,
+        v.mail ? el("a", { href: v.mail.href }, v.mail.text) : null));
+  }
+
   async function load(r) {
     const box = $("out");
     say(box, t.loading);
@@ -306,12 +333,13 @@ if (typeof document !== "undefined") {
     if (ended(res)) return;
     if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => load(r)); return; }
     const b = res.body;
-    box.replaceChildren(
+    box.replaceChildren(...[
       el("p", { class: "small" }, t.lead),
+      contactBox(b.contact),
       el("section", { id: "questions", class: "panel" }, el("h2", {}, t.disputesTitle), ...disputes(b)),
       el("section", { id: "trips", class: "panel" }, el("h2", {}, t.tripsTitle), ...lines(r, b)),
       el("section", { id: "budgets", class: "panel" }, el("h2", {}, t.budgetsTitle), el("p", { class: "small" }, t.budgetsLead), budgets(b)),
-    );
+    ].filter(Boolean));
   }
 
   // Sign in with a work email: the code comes by email; one sign-in for each company the person is listed at.
