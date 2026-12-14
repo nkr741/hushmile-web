@@ -1224,6 +1224,19 @@ export function deadAlertApplies(dead, spot) {
 const CHECKIN = { ok: "ciOk", traffic: "ciTraffic", food: "ciFood", fuel: "ciFuel", break: "ciBreak", safe: "ciSafe", vehicle: "ciVehicle" };
 const checkinLabel = (said) => (CHECKIN[said] ? t[CHECKIN[said]]() : said);
 
+/**
+ * App 1.1.5 (Naveen, 14 Dec 2026): families see the speed now. The point's
+ * "kmh" while the vehicle is moving and the reading is under 2 minutes old;
+ * null otherwise (an older phone sends no speed).
+ */
+export function speedNow(spot, now) {
+  if (!spot || spot.moving !== true) return null;
+  const v = spot.kmh;
+  const at = spot.movingAt;
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v >= 250 || typeof at !== "number" || now - at > 2 * 60000 || at - now > 60000) return null;
+  return Math.round(v);
+}
+
 export function delayReason({ stillMin, stopsMin, paceKmh, plannedKmh, driverSaid, why = null, whyPlace = "", offKm = 0, stopPlace = "", stopKind = null }) {
   if (driverSaid === "traffic") return t.rsTraffic();
   if (driverSaid === "food" || driverSaid === "break") return t.rsBreak();
@@ -1411,7 +1424,8 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const roads = closed ? [] : roadLines(spot, trip, now);
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
-  const out = (title, tone, sentence, live = false, etaAt = null) => ({ title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, totalKm: trip ? total : null, from: trip ? trip.from : "", to: trip ? trip.to : "", etaAt, live, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
+  const speedLive = closed ? null : speedNow(spot, now);
+  const out = (title, tone, sentence, live = false, etaAt = null) => ({ speed: speedLive, title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, totalKm: trip ? total : null, from: trip ? trip.from : "", to: trip ? trip.to : "", etaAt, live, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     // App 1.1.2: the family sees "Reached destination" at once (state.arrived).

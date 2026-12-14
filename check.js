@@ -11,6 +11,7 @@
 //   #p<proof>         is this verified trip genuine (the app's "Share verified trip";
 //                     verify.html#<proof> moves it here)
 // The pure rules below are exported for the tests (test/check_test.mjs).
+import { checkReplayFile, routeSketch } from "./replay1214.js";
 import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
 import { readKeys, rememberKey, PASS_KEYS, readFamilyKeys } from "./passkeys.js";
 import { plateText } from "./plate.js";
@@ -286,10 +287,60 @@ if (typeof document !== "undefined") {
       if (v.signedLater) parts.push(el("p", { class: "small" }, t.slSignedLater({ time: stampText(v.signedLater) })));
       const sig = await checkSignature(v);
       if (sig != null) parts.push(el("p", { class: sig ? "small good" : "small bad" }, sig ? t.invSigOk : t.invSigBad));
-      if (v.invoice && v.invoice.id) parts.push(el("div", { class: "links" }, el("a", { class: "btn", href: `#i${v.invoice.id}` }, t.slInvoice({ number: v.invoice.number || "" }))));
+      if (v.invoice && v.invoice.id) parts.push(el("div", { class: "links" }, el("a", { class: "btn", href: `#i${v.invoice.id}` }, t.slInvoice({ number: v.invoice.number || "" }))));      parts.push(...replayCheck(v.route));
     }
     parts.push(el("p", { class: "small" }, t.slPrivacy));
     out.replaceChildren(...parts);
+  }
+
+  // API 1.6.17: a saved trip replay file against the sealed route fingerprint.
+  // The file is read on this phone only; nothing is sent.
+  function replayCheck(fingerprint) {
+    if (!/^[0-9a-f]{64}$/i.test(String(fingerprint || ""))) return [];
+    const result = el("div", { "aria-live": "polite" });
+    const input = el("input", { type: "file", id: "replay-file", accept: ".svg,image/svg+xml" });
+    input.addEventListener("change", async () => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      if (f.size > 200000) return result.replaceChildren(card({ tone: "bad", title: t.rpNotFile, body: "" }));
+      const got = await checkReplayFile(await f.text(), fingerprint);
+      if (got.state === "not_file") return result.replaceChildren(card({ tone: "bad", title: t.rpNotFile, body: "" }));
+      if (got.state !== "matches") return result.replaceChildren(card({ tone: "bad", title: t.rpNoMatch, body: "" }));
+      const kids = [card({ tone: "good", title: t.rpMatch, body: "" })];
+      const sk = routeSketch(got.core);
+      if (sk) {
+        const NS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", `0 0 ${sk.w} ${sk.h}`);
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", t.rpDrawn);
+        svg.style.width = "100%";
+        svg.style.height = "auto";
+        for (const [x1, y1, x2, y2, gap] of sk.segs) {
+          const l = document.createElementNS(NS, "line");
+          for (const [k, v] of Object.entries({ x1, y1, x2, y2 })) l.setAttribute(k, v.toFixed(1));
+          l.setAttribute("stroke", gap ? "#965800" : "#0a6cd6");
+          l.setAttribute("stroke-width", "5");
+          l.setAttribute("stroke-linecap", "round");
+          if (gap) l.setAttribute("stroke-dasharray", "8 8");
+          svg.append(l);
+        }
+        for (const [[cx, cy], fill] of [[sk.start, "#047655"], [sk.end, "#be2836"]]) {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("cx", cx.toFixed(1)); c.setAttribute("cy", cy.toFixed(1)); c.setAttribute("r", "9"); c.setAttribute("fill", fill);
+          svg.append(c);
+        }
+        kids.push(svg, el("p", { class: "small" }, t.rpDrawn));
+      }
+      result.replaceChildren(...kids);
+    });
+    return [
+      el("h3", {}, t.rpRoute),
+      el("p", { class: "small" }, `${String(fingerprint).slice(0, 12)}…`),
+      el("div", { class: "row" }, el("label", { for: "replay-file" }, t.rpAsk), input),
+      el("p", { class: "small" }, t.rpPick),
+      result,
+    ];
   }
 
   async function proof(r) {
@@ -305,6 +356,7 @@ if (typeof document !== "undefined") {
     out.replaceChildren(
       card({ tone: "good", title: t.prValid, body: t.prValidBody }),
       el("dl", { class: "facts" }, ...proofFacts(t, res.body.summary).flatMap(([k, x]) => [el("dt", {}, k), el("dd", {}, x)])),
+      ...replayCheck(res.body.summary.route),
       el("p", { class: "small" }, t.prPrivacy),
     );
   }

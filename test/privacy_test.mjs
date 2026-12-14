@@ -44,7 +44,8 @@ test("company-trip live facts and fuel fills are disclosed in every language", (
   assert.match(page, /<span id="desk-live">/);
   // 1.1.3: the desk (and only the desk) sees an approximate speed again.
   assert.match(page, /direction and distance driven and its approximate speed/);
-  assert.match(page, /never to families, watch or passenger links, group codes or booking keys/);
+  // 14 Dec 2026 (Naveen): the live page also shows the speed right now.
+  assert.match(page, /sees only the speed right now, and only while the vehicle is moving/);
   assert.doesNotMatch(page, /speed, average moving speed|how fast it is going/);
   assert.match(page, /not an emergency service/);
   assert.doesNotMatch(page, /It does not store the Journey Code or any location/);
@@ -143,15 +144,22 @@ test("fleet care is disclosed: service bills, fuel checks, stoppage report, SOS 
   }
 });
 
-// 1.1.3: speed is for the company desk only. Each language that mentions
-// it also says the family never sees it.
-test("every language says speed is for the company desk only, never the family", () => {
-  const never = { ta: /குடும்பத்துக்கு வேகம் ஒருபோதும் காட்டப்படாது/, kn: /ಕುಟುಂಬಕ್ಕೆ ವೇಗ ಯಾವತ್ತೂ ತೋರಿಸಲ್ಲ/, te: /కుటుంబానికి వేగం ఎప్పుడూ చూపించం/, hi: /परिवार को स्पीड कभी नहीं दिखाई जाती/ };
+// 14 Dec 2026 (Naveen: "For families also add speed they must know right"):
+// families see the speed right now and the speeds in the trip replay, never
+// the desk's alerts. Each language says so, with the replay's 7 days and the
+// 300 m left out of a shared picture.
+test("every language says what speed the family sees, and the trip replay's limits", () => {
+  const now = { ta: /இப்போதைய வேகமும்/, kn: /ಈಗಿನ ವೇಗ/, te: /ఇప్పటి వేగం/, hi: /अभी की स्पीड/ };
   for (const lang of ["ta", "kn", "te", "hi"]) {
     const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
-    assert.match(block, never[lang], lang);
+    assert.match(block, now[lang], lang);
+    assert.match(block, /7/, lang);
+    assert.match(block, /300/, lang);
   }
-  assert.match(page, /Families never see a vehicle's speed/);
+  assert.match(page, /<li id="trip-replay">/);
+  assert.match(page, /leaves out the first and last 300 metres/);
+  assert.match(page, /Families never see overspeed alerts/);
+  assert.doesNotMatch(page, /Families never see a vehicle's speed/);
 });
 
 test("trip expenses and money are disclosed: receipt photos, owner and admin only, never to the family, no guessed fares", () => {
