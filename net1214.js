@@ -29,3 +29,16 @@ export async function busyWhile(button, run) {
     button.disabled = false;
   }
 }
+
+// A page that could not load because there was no connection tries again by
+// itself, so the person is not left on "Check your internet" with nothing to
+// tap. Only while the message it put up is still on the page (a new screen,
+// a sign-out or another month cancels it).
+export const OFFLINE_RETRY_MS = 30000;
+
+/** Schedules [again] after an offline failure (status 0); true when it did. */
+export function retryWhenOffline(status, node, again, later = setTimeout) {
+  if (status !== 0 || typeof again !== "function") return false;
+  later(() => { if (!node || node.isConnected !== false) again(); }, OFFLINE_RETRY_MS);
+  return true;
+}

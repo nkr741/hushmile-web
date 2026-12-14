@@ -80,3 +80,29 @@ test("audit: the cab request and the question on a charge send once per tap", ()
   assert.match(read("company-money.js"), /busyWhile\(e\.submitter[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*const res = await post\("\/client\/company\/request"/);
   assert.match(read("company-disputes.js"), /busyWhile\(e\.submitter[^\n]*\n[^\n]*\n[^\n]*\n\s*const res = await post\("\/client\/company\/dispute"/);
 });
+
+test("audit: a page that could not load offline tries again by itself, only while its message is still shown", async () => {
+  const { retryWhenOffline, OFFLINE_RETRY_MS } = await import("../net1214.js");
+  const timers = [];
+  const later = (fn, ms) => timers.push({ fn, ms });
+  let runs = 0;
+  const node = { isConnected: true };
+  assert.equal(retryWhenOffline(503, node, () => runs++, later), false, "a server answer is not retried");
+  assert.equal(retryWhenOffline(410, node, () => runs++, later), false);
+  assert.equal(retryWhenOffline(0, node, () => runs++, later), true);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, OFFLINE_RETRY_MS);
+  timers[0].fn();
+  assert.equal(runs, 1);
+  const gone = { isConnected: false };
+  retryWhenOffline(0, gone, () => runs++, later);
+  timers[1].fn();
+  assert.equal(runs, 1, "a newer screen cancels the retry");
+});
+
+test("audit: the cab page, the company money page and the questions page retry after an offline load", () => {
+  assert.match(read("cab.js"), /retryWhenOffline\(res\.status, out\.firstChild, \(\) => alertPage\(r, true\)\)/);
+  assert.match(read("cab.js"), /retryWhenOffline\(res\.status, out\.firstChild, \(\) => confirmPage\(r\)\)/);
+  for (const fn of ["pos(r)", "bill(r)", "carbon(r)", "requests(r, box)"]) assert.ok(read("company-money.js").includes(`retryWhenOffline(res.status, box.firstChild, () => ${fn})`), fn);
+  assert.match(read("company-disputes.js"), /retryWhenOffline\(res\.status, box\.firstChild, \(\) => load\(r\)\)/);
+});

@@ -15,7 +15,7 @@
 // trip is named by a reference that cannot be turned back into a booking.
 // The pure rules below are exported for the tests (test/company_disputes_test.mjs).
 import { CD_LANGS, CD_STRINGS } from "./company-disputes-i18n.js";
-import { busyWhile, withDeadline } from "./net1214.js";
+import { busyWhile, retryWhenOffline, withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 
@@ -304,7 +304,7 @@ if (typeof document !== "undefined") {
     say(box, t.loading);
     const res = await post("/client/company/disputes", authOf(r));
     if (ended(res)) return;
-    if (res.status !== 200) return say(box, failText(t, res), "bad");
+    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => load(r)); return; }
     const b = res.body;
     box.replaceChildren(
       el("p", { class: "small" }, t.lead),

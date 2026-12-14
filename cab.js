@@ -12,7 +12,7 @@
 // hash of the key is kept on the server. The pure rules below are exported
 // for the tests (test/cab_test.mjs).
 import { CAB_LANGS, CAB_STRINGS } from "./cab-i18n.js";
-import { withDeadline } from "./net1214.js";
+import { retryWhenOffline, withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 export const POLL_MS = 30000;
@@ -195,7 +195,9 @@ if (typeof document !== "undefined") {
     if (res.status !== 200) {
       // A passing network gap keeps the last good view and tries again.
       if (!first && res.status === 0) { timer = setTimeout(() => alertPage(r, false), POLL_MS); return; }
-      return say(failText(t, res.status), res.status === 410 ? "warn" : "bad");
+      say(failText(t, res.status), res.status === 410 ? "warn" : "bad");
+      retryWhenOffline(res.status, out.firstChild, () => alertPage(r, true));
+      return;
     }
     const v = res.body;
     if (!first && v.state !== lastState && !editing) await loadMore(r);
@@ -323,7 +325,11 @@ if (typeof document !== "undefined") {
   async function confirmPage(r) {
     say(t.loading);
     const res = await post("/cab/confirm/view", { key: r.key });
-    if (res.status !== 200) return say(failText(t, res.status), res.status === 410 ? "warn" : "bad");
+    if (res.status !== 200) {
+      say(failText(t, res.status), res.status === 410 ? "warn" : "bad");
+      retryWhenOffline(res.status, out.firstChild, () => confirmPage(r));
+      return;
+    }
     let v = res.body;
     document.title = t.askTitle;
     const note = el("p", { class: "small", "aria-live": "polite" });
