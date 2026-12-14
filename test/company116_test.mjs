@@ -73,7 +73,7 @@ test("who is asking: a link key, a sign-in, or nobody", () => {
 test("a role sees only what the server says, and the link sees all", () => {
   assert.deepEqual(C.cleanSees(["tds", "made_up", "pos"], "finance"), ["pos", "tds"]);
   assert.deepEqual(C.cleanSees(null, "hr"), []);
-  assert.equal(C.cleanSees([], "link").length, 9);
+  assert.equal(C.cleanSees([], "link").length, 10);
   assert.equal(C.cleanAccount({ session: "bad" }), null);
   assert.equal(C.cleanAccount({ ...ACCOUNT(), role: "boss" }).role, "hr", "an unknown role gets the narrowest view");
 });
@@ -386,4 +386,15 @@ test("the page reads in Telugu, Hindi, Tamil and Kannada once signed in", async 
     assert.equal(byId["incidents-title"].textContent, WORDS114[lang].coIncidents, lang);
   }
   setLanguage("en");
+});
+
+test("audit: a security or admin sign-in keeps the server's \"live\", so the company page links the security desk", () => {
+  const a = C.cleanAccount({ ...ACCOUNT(), role: "security", sees: ["trips", "report", "incidents", "compliance", "live"] });
+  assert.ok(a.sees.includes("live"));
+  assert.equal(C.seesLive((w) => a.sees.includes(w)), true);
+  const kept = C.readSession(JSON.stringify(a));
+  assert.ok(kept.sees.includes("live"), "the tab's saved sign-in keeps it for company-live.html");
+  const hr = C.cleanAccount({ ...ACCOUNT(), role: "hr", sees: ["trips", "report"] });
+  assert.equal(C.seesLive((w) => hr.sees.includes(w)), false);
+  assert.ok(C.cleanSees([], "link").includes("live"));
 });

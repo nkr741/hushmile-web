@@ -28,7 +28,8 @@ const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const count = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
 const money = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const ROLES = ["admin", "transport", "security", "finance", "hr", "link"];
-const SEES = ["trips", "slips", "sign", "invoices", "report", "incidents", "compliance", "pos", "tds"];
+// "live" (corporate Phase 2): the security desk, for admin, security and the link (server corp117_watch.go).
+const SEES = ["trips", "slips", "sign", "invoices", "report", "incidents", "compliance", "pos", "tds", "live"];
 
 async function post(url, body, fetchFn) {
   const res = await fetchFn(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
