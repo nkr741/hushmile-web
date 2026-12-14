@@ -5,6 +5,7 @@ import { checkHash, rememberKey, rememberFamilyKey } from "./passkeys.js";
 import { CHECK_STRINGS } from "./check-i18n.js";
 import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114, cabLines, quietView, enquiryProblem, sendEnquiry } from "./gaps114.js";
 import { LANGUAGE_INFO } from "./i18n.js";
+import { readReplay, replayError, replayLines, rw, svgDataUrl } from "./replay1214.js";
 import { agencyName, bookedWith, footerParts, officeCall, reachedView, shareNote, shareOut } from "./family-ux.js";
 
 const bands = { calm: "toneCalm", checkin: "toneCheckin", help: "toneHelp", quiet: "toneQuiet" };
@@ -112,6 +113,9 @@ function show(state) {
   $("dc").hidden = !state.driverChanged;
   $("share-until").textContent = state.shareUntil || "";
   $("share-until").hidden = !state.shareUntil;
+  // App 1.1.5: the speed now, while the update is live.
+  $("speed").textContent = state.speed != null && !waiting ? t.webSpeedNow({ kmh: state.speed }) : "";
+  $("speed").hidden = !$("speed").textContent;
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
 }
@@ -500,6 +504,7 @@ const passStopped = () => !!familyKey && !!lastPass && (lastPass.state === "off"
 
 function showPassStopped() {
   paintAgain(lastPass);
+  paintReplay(lastPass);
   clearInterval(timer);
   for (const s of streams) s.close();
   streams = [];
@@ -518,6 +523,7 @@ function paintFamily() {
   $("night").hidden = true;
   $("stops").hidden = true;
   paintAgain(pass);
+  paintReplay(pass);
   if (box.hidden) return;
   if (passStopped()) return showPassStopped();
   $("pass-line").textContent = passLine(pass);
@@ -563,6 +569,57 @@ function paintFamily() {
     return li;
   }));
 }
+
+// API 1.6.17: the "Reached Safe" trip replay, from the server, for 7 days
+// after the arrival. Loaded only when the family taps the button.
+let replayGot = null; // {replay, svg} or {error}
+let replayFor = "";
+let replayBusy = false;
+function paintReplay(pass) {
+  const box = $("replay");
+  const open = !!pass && pass.state !== "off" && pass.replay === true;
+  if (replayFor !== familyKey) { replayGot = null; replayFor = familyKey || ""; }
+  box.hidden = !open && !(replayGot && replayGot.replay);
+  if (box.hidden) return;
+  $("replay-title").textContent = rw("title");
+  const got = replayGot;
+  const shown = !!(got && got.replay);
+  $("replay-intro").textContent = replayBusy ? rw("loading") : got && got.error ? replayError(got.error) : rw("intro");
+  const btn = $("replay-btn");
+  btn.disabled = replayBusy;
+  btn.hidden = replayBusy || (got && (got.error === "off" || got.error === "none" || got.error === "not_open"));
+  btn.textContent = shown ? rw("again") : got && got.error ? rw("retry") : rw("open");
+  const fig = $("replay-fig");
+  fig.hidden = !(shown && got.svg);
+  if (!fig.hidden) {
+    const img = $("replay-img");
+    img.alt = rw("alt", { from: got.replay.from || "", to: got.replay.to || "" });
+    if (img.dataset.src !== got.svg) { img.dataset.src = got.svg; img.src = svgDataUrl(got.svg); }
+  }
+  const lines = shown ? replayLines(got.replay) : [];
+  $("replay-facts").hidden = !lines.length;
+  $("replay-facts").replaceChildren(...lines.map((l) => Object.assign(document.createElement("li"), { textContent: l })));
+  $("replay-note").hidden = !shown;
+  $("replay-note").textContent = rw("note");
+}
+$("replay-btn").addEventListener("click", async () => {
+  if (replayGot && replayGot.replay && replayGot.svg) {
+    // Play again: a fresh image restarts the drawing.
+    const img = $("replay-img");
+    img.src = "";
+    img.src = svgDataUrl(replayGot.svg);
+    return;
+  }
+  if (!familyKey || replayBusy) return;
+  const asked = familyKey;
+  replayBusy = true;
+  paintReplay(lastPass);
+  const got = await readReplay(asked, language());
+  replayBusy = false;
+  if (asked !== familyKey) return;
+  replayGot = got;
+  paintReplay(lastPass);
+});
 
 // App 1.1.4 story item 3: "Book with {agency} again" after the arrival (no
 // sign-in; the family link is the key; a hidden field catches robots).
