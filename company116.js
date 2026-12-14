@@ -6,6 +6,7 @@
 // The key or the sign-in goes to the server only in a POST body.
 import { PRIMARY_RELAY } from "./hushmile-viewer.js";
 import { dayText, monthText, rupees, w } from "./gaps114.js";
+import { withDeadline } from "./net1214.js";
 
 export const SIGNIN_API = `${PRIMARY_RELAY}/v1/client/company/signin`;
 export const SIGNIN_VERIFY_API = `${PRIMARY_RELAY}/v1/client/company/signin/verify`;
@@ -28,10 +29,11 @@ const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const count = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
 const money = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const ROLES = ["admin", "transport", "security", "finance", "hr", "link"];
-const SEES = ["trips", "slips", "sign", "invoices", "report", "incidents", "compliance", "pos", "tds"];
+// "live" (corporate Phase 2): the security desk, for admin, security and the link (server corp117_watch.go).
+const SEES = ["trips", "slips", "sign", "invoices", "report", "incidents", "compliance", "pos", "tds", "live"];
 
 async function post(url, body, fetchFn) {
-  const res = await fetchFn(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetchFn(url, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
   let json = null;
   try { json = await res.json(); } catch {}
   return { status: res.status, ok: res.ok, body: json };

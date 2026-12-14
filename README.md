@@ -34,7 +34,7 @@ marker = the last known place with its age. Nothing on the map is live.
 
 The site is served at https://watch.hushmile.com/ (GitHub Pages, `CNAME` file). A `hushmile-web/` folder and `404.html` keep older `/hushmile-web/…` paths working if a redirect leaves that prefix in place.
 
-Tests: `node --test test/`
+Tests: `node --test test/*.mjs` (Node 22 no longer accepts a bare folder)
 
 `safety-config.js` is generated in the app repo from `config/safety.json`
 (SOS timing, emergency numbers by country, night hours, battery bands) by

@@ -9,6 +9,7 @@
 
 import { LANGUAGE_INFO, STRINGS } from "./i18n.js";
 import { clock, language, LANGUAGES, pickLanguage, setLanguage, t } from "./hushmile-viewer.js";
+import { withDeadline } from "./net1214.js";
 
 export const TOUR_API = "https://api.hushmile.com/v1/tour";
 /** How often an open page reads the list (the server allows this for a full bus behind one address). */
@@ -106,7 +107,7 @@ export function errorWords(status, code) {
 /** One POST to the tour API; {ok, status, body}. status 0 = no connection. */
 export async function tourPost(path, body, fetcher = globalThis.fetch) {
   try {
-    const res = await fetcher(`${TOUR_API}/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), referrerPolicy: "no-referrer", cache: "no-store" });
+    const res = await fetcher(`${TOUR_API}/${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), referrerPolicy: "no-referrer", cache: "no-store" }));
     let json = null;
     try {
       json = await res.json();

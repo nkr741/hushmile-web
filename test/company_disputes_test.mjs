@@ -4,7 +4,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { CM_STRINGS } from "../company-money-i18n.js";
 import { CD_LANGS, CD_SHARED, CD_STRINGS } from "../company-disputes-i18n.js";
-import { authOf, budgetView, companyPageLink, disputeBody, disputeView, failText, fmt, KINDS, lineView, mayUse, pickLang, post, roleWord, route, rupees, savedSession, signInError, slipLink, SESSION_STORE } from "../company-disputes.js";
+import { authOf, budgetView, contactView, companyPageLink, disputeBody, disputeView, failText, fmt, KINDS, lineView, mayUse, pickLang, post, roleWord, route, rupees, savedSession, signInError, slipLink, SESSION_STORE } from "../company-disputes.js";
 
 const HEX = "0123456789abcdef0123456789abcdef";
 const REF = "a1b2c3d4e5f60718293a4b5c";
@@ -145,8 +145,10 @@ test("the page: strict CSP, its own script, no outside scripts, nothing private 
   assert.doesNotMatch(html, /src="https?:/);
   assert.doesNotMatch(js, /\bimport\b[^;]*company-money\.js/, "the money page's own code runs on import");
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|eval\(|new Function/);
-  // the page never asks for names, phones or booking ids
-  for (const word of ["employee", "phone", "booking"]) assert.doesNotMatch(js.replace(/^\/\/.*$/gm, ""), new RegExp(`\\.${word}`, "i"), word);
+  // the page never asks for names, phones or booking ids; the one phone it reads is the travel
+  // agency's own contact for trip questions (contactView), which the agency chose to show
+  const own = js.replace(/^\/\/.*$/gm, "").replace(/export function contactView[\s\S]*?\n}\n/, "");
+  for (const word of ["employee", "phone", "booking"]) assert.doesNotMatch(own, new RegExp(`\\.${word}`, "i"), word);
 });
 
 test("a trip line with no tolls or parking shows the fare alone", () => {
@@ -156,4 +158,25 @@ test("a trip line with no tolls or parking shows the fare alone", () => {
   assert.ok(!/tolls/.test(none), none);
   const some = lineView(t, { hasFare: true, fare: 1200, charges: 150 }, true).money;
   assert.match(some, /tolls and parking/);
+});
+
+test("the travel agency's contact for trip questions shows with call and email, in all five languages", () => {
+  for (const l of CD_LANGS) {
+    const t = CD_STRINGS[l];
+    for (const k of ["contactLine", "contactCall", "contactMail"]) assert.ok(t[k] && t[k].includes("{"), `${l}.${k}`);
+    const v = contactView(t, { name: "Ravi K", phone: "+91 98765 43210", email: "disputes@rrtravels.in" });
+    assert.ok(v.line.includes("Ravi K"), l);
+    assert.equal(v.call.href, "tel:+919876543210");
+    assert.ok(v.call.text.includes("+91 98765 43210"));
+    assert.equal(v.mail.href, "mailto:disputes@rrtravels.in");
+  }
+  const phoneOnly = contactView(en, { name: "", phone: "9876543210" });
+  assert.equal(phoneOnly.line, "Your travel agency's contact for trip questions: 9876543210");
+  assert.equal(phoneOnly.mail, null);
+  assert.equal(contactView(en, null), null, "no contact set: nothing shown");
+  assert.equal(contactView(en, undefined), null);
+  assert.equal(contactView(en, { name: "X", phone: "call me", email: "nope" }), null, "nothing usable: nothing shown");
+  assert.equal(contactView(en, { name: "X", email: "a@b.in\" onclick=\"x" }), null, "no markup in a link");
+  assert.ok(js.includes("contactBox(b.contact)"), "the page shows the contact above the questions");
+  assert.ok(js.includes(".filter(Boolean)"), "no contact leaves no empty box");
 });

@@ -217,3 +217,14 @@ test("privacy page: office safety records (wave 5)", () => {
   assert.match(page, /not an emergency service: call 112/);
 });
 
+
+test("audit: the voice travel buddy's remembered people and the family's live speed are disclosed", () => {
+  assert.match(page, /<li id="voice-buddy">/);
+  assert.match(page, /kept only on this phone[^<]*\(at most 20 people\), and are never sent to Hushmile/);
+  assert.match(page, /the speed at the last update while the vehicle is moving/);
+  assert.equal((page.match(/<p data-voicebuddy>/g) || []).length, 4);
+  for (const lang of ["ta", "kn", "te", "hi"]) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, /<p data-voicebuddy>[^<]*WhatsApp/, lang);
+  }
+});

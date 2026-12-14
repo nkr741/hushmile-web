@@ -14,6 +14,7 @@
 // No driver phone numbers, no employee names, no booking ids: the server leaves them out.
 // The pure rules below are exported for the tests (test/company_money_test.mjs).
 import { CM_LANGS, CM_STRINGS } from "./company-money-i18n.js";
+import { FILE_MS, busyWhile, retryWhenOffline, withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 const IST_MS = 330 * 60 * 1000;
@@ -296,7 +297,7 @@ export function pickLang(saved, prefs) {
 
 export async function post(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
     let json = null;
     try { json = await res.json(); } catch {}
     return { status: res.status, body: json || {} };
@@ -308,7 +309,7 @@ export async function post(path, body, fetchFn = globalThis.fetch) {
 /** A PDF or CSV of the month, as a Blob (null when it could not be had). */
 export async function file(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, FILE_MS));
     return { status: res.status, blob: res.status === 200 ? await res.blob() : null };
   } catch {
     return { status: 0, blob: null };
@@ -372,7 +373,7 @@ if (typeof document !== "undefined") {
     say(box, t.loading);
     const res = await post("/client/company/po", authOf(r));
     if (ended(res)) return;
-    if (res.status !== 200) return say(box, failText(t, res), "bad");
+    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => pos(r)); return; }
     const list = res.body.pos || [];
     if (!list.length) return say(box, t.poNone);
     const parts = [];
@@ -390,7 +391,7 @@ if (typeof document !== "undefined") {
     const asked = month;
     const res = await post("/client/company/bill", { ...authOf(r), month });
     if (asked !== month || ended(res)) return;
-    if (res.status !== 200) return say(box, failText(t, res), "bad");
+    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => bill(r)); return; }
     const v = billView(t, res.body, lang);
     const note = el("p", { class: "small bad", role: "status" });
     if (v.empty) return say(box, t.NoTrips);
@@ -413,7 +414,7 @@ if (typeof document !== "undefined") {
     const asked = month;
     const res = await post("/client/company/carbon", { ...authOf(r), month });
     if (asked !== month || ended(res)) return;
-    if (res.status !== 200) return say(box, failText(t, res), "bad");
+    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => carbon(r)); return; }
     if (!Number(res.body.trips || 0)) return say(box, t.NoTrips);
     const v = carbonView(t, res.body);
     const note = el("p", { class: "small bad", role: "status" });
@@ -436,7 +437,7 @@ if (typeof document !== "undefined") {
   async function requests(r, box) {
     const res = await post("/client/company/requests", authOf(r));
     if (ended(res)) return;
-    if (res.status !== 200) return say(box, failText(t, res), "bad");
+    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => requests(r, box)); return; }
     const list = res.body.requests || [];
     if (!list.length) return say(box, t.ReqNone);
     box.replaceChildren(...list.map((q) => {
@@ -450,8 +451,9 @@ if (typeof document !== "undefined") {
     const field = (name, label, attrs = {}) => { const i = el("input", { id: `ask-${name}`, name, ...attrs }); return [el("label", { for: `ask-${name}` }, label), i]; };
     const note = el("p", { class: "small", "aria-live": "polite" });
     const list = el("div");
-    const form = el("form", { class: "ask", onsubmit: async (e) => {
+    const form = el("form", { class: "ask", onsubmit: (e) => {
       e.preventDefault();
+      return busyWhile(e.submitter || form.querySelector("[type=submit]"), async () => {
       const f = Object.fromEntries(new FormData(form).entries());
       const body = askBody(authOf(r), f);
       if (!body) { note.className = "small bad"; note.textContent = t.BadRequest; return; }
@@ -464,6 +466,7 @@ if (typeof document !== "undefined") {
         return requests(r, list);
       }
       note.className = "small bad"; note.textContent = askError(t, res);
+      });
     } },
       ...field("empCode", t.empCode, { autocomplete: "off", maxlength: "40", required: "" }),
       ...field("phoneLast4", t.phoneLast4, { inputmode: "numeric", maxlength: "4", autocomplete: "off" }),

@@ -6,6 +6,7 @@
 import { PRIMARY_RELAY, clock, language, t } from "./hushmile-viewer.js";
 import { words114 } from "./words114.js";
 import { plateText } from "./plate.js";
+import { FILE_MS, withDeadline } from "./net1214.js";
 
 export const PASS_API = `${PRIMARY_RELAY}/v1/family/pass`;
 export const PUSH_KEY_API = `${PRIMARY_RELAY}/v1/family/push/key`;
@@ -46,7 +47,7 @@ export function pageKey(hash, kind) {
 }
 
 async function post(url, body, fetchFn) {
-  const res = await fetchFn(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetchFn(url, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
   let json = null;
   try { json = await res.json(); } catch {}
   return { status: res.status, ok: res.ok, body: json };
@@ -264,7 +265,7 @@ export async function alertsOn(key, { reg, fetchFn = globalThis.fetch, askPermis
   try {
     const perm = await askPermission();
     if (perm !== "granted") return perm === "denied" ? "blocked" : "fail";
-    const keyRes = await fetchFn(PUSH_KEY_API, { method: "GET" });
+    const keyRes = await fetchFn(PUSH_KEY_API, withDeadline({ method: "GET" }));
     if (!keyRes.ok) return "fail";
     const pub = (await keyRes.json()).key;
     if (typeof pub !== "string" || pub.length < 80) return "fail";
@@ -384,7 +385,7 @@ export async function readStatement(key, fetchFn = globalThis.fetch) {
 
 export async function statementPdf(key, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(STATEMENT_PDF_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+    const res = await fetchFn(STATEMENT_PDF_API, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }, FILE_MS));
     if (!res.ok) return null;
     return await res.blob();
   } catch {
@@ -496,7 +497,7 @@ export async function companyReportPdf(key, month, fetchFn = globalThis.fetch) {
   const who = companyWho(key);
   if (!who || !YM.test(String(month || ""))) return null;
   try {
-    const res = await fetchFn(COMPANY_REPORT_PDF_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...who, month }) });
+    const res = await fetchFn(COMPANY_REPORT_PDF_API, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...who, month }) }, FILE_MS));
     if (!res.ok) return null;
     return await res.blob();
   } catch {

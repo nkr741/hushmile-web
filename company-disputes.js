@@ -15,6 +15,7 @@
 // trip is named by a reference that cannot be turned back into a booking.
 // The pure rules below are exported for the tests (test/company_disputes_test.mjs).
 import { CD_LANGS, CD_STRINGS } from "./company-disputes-i18n.js";
+import { busyWhile, retryWhenOffline, withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 
@@ -129,6 +130,23 @@ export function disputeView(t, d, money, lang = "en") {
 const BUDGET_TONES = { ok: "good", near: "warn", over: "bad" };
 
 /** One budget in words. */
+/** The travel agency's person for trip questions ({name, phone, email} from the server), or null. */
+export function contactView(t, c) {
+  if (!c || typeof c !== "object") return null;
+  const name = String(c.name || "").trim();
+  const phone = String(c.phone || "").trim();
+  const email = String(c.email || "").trim();
+  const dial = phone.replace(/[^\d+]/g, "");
+  const tel = /^\+?\d{6,15}$/.test(dial) ? `tel:${dial}` : "";
+  const mail = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email) ? `mailto:${email}` : "";
+  if (!tel && !mail) return null;
+  return {
+    line: fmt(t.contactLine, { name: name || phone || email }),
+    call: tel ? { href: tel, text: fmt(t.contactCall, { phone }) } : null,
+    mail: mail ? { href: mail, text: fmt(t.contactMail, { email }) } : null,
+  };
+}
+
 export function budgetView(t, b) {
   const state = BUDGET_TONES[b.state] ? b.state : "ok";
   return {
@@ -174,7 +192,7 @@ export function pickLang(saved, prefs) {
 
 export async function post(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
     let json = null;
     try { json = await res.json(); } catch {}
     return { status: res.status, body: json || {} };
@@ -228,14 +246,16 @@ if (typeof document !== "undefined") {
     const kind = el("select", { id: `${id}-kind`, name: "kind" }, ...KINDS.map((k) => el("option", { value: k }, t[`kind_${k}`])));
     const text = el("textarea", { id: `${id}-note`, name: "note", maxlength: "300", required: "" });
     const amount = el("input", { id: `${id}-amount`, name: "amount", inputmode: "decimal", autocomplete: "off", maxlength: "10" });
-    const form = el("form", { class: "ask", onsubmit: async (e) => {
+    const form = el("form", { class: "ask", onsubmit: (e) => {
       e.preventDefault();
-      const body = disputeBody(authOf(r), line.ref, Object.fromEntries(new FormData(form).entries()));
-      if (!body) { note.className = "small bad"; note.textContent = t.badDispute; return; }
-      const res = await post("/client/company/dispute", body);
-      if (ended(res)) return;
-      if (res.status === 200) { note.className = "small good"; note.textContent = t.sent; return setTimeout(() => load(r), 800); }
-      note.className = "small bad"; note.textContent = failText(t, { ...res, asked: "dispute" });
+      return busyWhile(e.submitter || form.querySelector("[type=submit]"), async () => {
+        const body = disputeBody(authOf(r), line.ref, Object.fromEntries(new FormData(form).entries()));
+        if (!body) { note.className = "small bad"; note.textContent = t.badDispute; return; }
+        const res = await post("/client/company/dispute", body);
+        if (ended(res)) return;
+        if (res.status === 200) { note.className = "small good"; note.textContent = t.sent; return setTimeout(() => load(r), 800); }
+        note.className = "small bad"; note.textContent = failText(t, { ...res, asked: "dispute" });
+      });
     } },
       el("label", { for: `${id}-kind` }, t.kindLabel), kind,
       el("label", { for: `${id}-note` }, t.noteLabel), text,
@@ -296,19 +316,30 @@ if (typeof document !== "undefined") {
     }));
   }
 
+  // Who to call about a trip question (the office's person, else the owner); nothing when none is set.
+  function contactBox(c) {
+    const v = contactView(t, c);
+    if (!v) return null;
+    return el("section", { id: "contact", class: "panel" }, el("p", {}, el("b", {}, v.line)),
+      el("div", { class: "links" },
+        v.call ? el("a", { href: v.call.href }, v.call.text) : null,
+        v.mail ? el("a", { href: v.mail.href }, v.mail.text) : null));
+  }
+
   async function load(r) {
     const box = $("out");
     say(box, t.loading);
     const res = await post("/client/company/disputes", authOf(r));
     if (ended(res)) return;
-    if (res.status !== 200) return say(box, failText(t, res), "bad");
+    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => load(r)); return; }
     const b = res.body;
-    box.replaceChildren(
+    box.replaceChildren(...[
       el("p", { class: "small" }, t.lead),
+      contactBox(b.contact),
       el("section", { id: "questions", class: "panel" }, el("h2", {}, t.disputesTitle), ...disputes(b)),
       el("section", { id: "trips", class: "panel" }, el("h2", {}, t.tripsTitle), ...lines(r, b)),
       el("section", { id: "budgets", class: "panel" }, el("h2", {}, t.budgetsTitle), el("p", { class: "small" }, t.budgetsLead), budgets(b)),
-    );
+    ].filter(Boolean));
   }
 
   // Sign in with a work email: the code comes by email; one sign-in for each company the person is listed at.
