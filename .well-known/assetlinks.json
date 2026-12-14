@@ -1,0 +1,17 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.hushmile.journey",
+      "sha256_cert_fingerprints": [
+        "3F:7B:42:AD:92:29:4C:76:A3:FB:D1:50:3A:3A:FC:B3:15:64:C4:7F:03:DF:EB:1D:02:08:70:A0:19:B6:42:EA",
+        "0B:D4:D0:2B:98:17:5A:3B:A6:AE:EB:4F:96:1A:32:4A:65:D2:9E:D9:B6:BE:BD:CE:DA:38:0A:49:80:24:3E:C9",
+        "A8:A0:11:55:E4:5F:C7:E7:4F:BB:96:1C:DF:D1:E5:04:32:A8:31:A8:B1:07:72:D3:16:12:6F:B6:2B:4A:27:16",
+        "E9:E2:E5:2B:15:33:FC:8D:9C:44:AD:40:80:1C:35:F4:1D:CC:A1:22:52:39:4B:BB:85:AC:05:3E:99:C1:BB:F7"
+      ]
+    }
+  }
+]
