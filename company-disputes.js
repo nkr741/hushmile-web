@@ -15,6 +15,7 @@
 // trip is named by a reference that cannot be turned back into a booking.
 // The pure rules below are exported for the tests (test/company_disputes_test.mjs).
 import { CD_LANGS, CD_STRINGS } from "./company-disputes-i18n.js";
+import { withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 
@@ -174,7 +175,7 @@ export function pickLang(saved, prefs) {
 
 export async function post(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
     let json = null;
     try { json = await res.json(); } catch {}
     return { status: res.status, body: json || {} };

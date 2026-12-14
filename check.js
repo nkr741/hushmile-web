@@ -15,6 +15,7 @@ import { checkReplayFile, routeSketch } from "./replay1214.js";
 import { CHECK_LANGS, CHECK_STRINGS } from "./check-i18n.js";
 import { readKeys, rememberKey, PASS_KEYS, readFamilyKeys } from "./passkeys.js";
 import { plateText } from "./plate.js";
+import { withDeadline } from "./net1214.js";
 export { readKeys, rememberKey, PASS_KEYS };
 
 export const API = "https://api.hushmile.com/v1";
@@ -190,7 +191,7 @@ export function pickLang(saved, prefs) {
 
 export async function post(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
     let json = null;
     try { json = await res.json(); } catch {}
     return { status: res.status, body: json || {} };

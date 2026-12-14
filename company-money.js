@@ -14,6 +14,7 @@
 // No driver phone numbers, no employee names, no booking ids: the server leaves them out.
 // The pure rules below are exported for the tests (test/company_money_test.mjs).
 import { CM_LANGS, CM_STRINGS } from "./company-money-i18n.js";
+import { FILE_MS, withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 const IST_MS = 330 * 60 * 1000;
@@ -296,7 +297,7 @@ export function pickLang(saved, prefs) {
 
 export async function post(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
     let json = null;
     try { json = await res.json(); } catch {}
     return { status: res.status, body: json || {} };
@@ -308,7 +309,7 @@ export async function post(path, body, fetchFn = globalThis.fetch) {
 /** A PDF or CSV of the month, as a Blob (null when it could not be had). */
 export async function file(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, FILE_MS));
     return { status: res.status, blob: res.status === 200 ? await res.blob() : null };
   } catch {
     return { status: 0, blob: null };

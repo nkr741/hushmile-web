@@ -13,6 +13,7 @@
 // The pure rules below are exported for the tests (test/company_live_test.mjs).
 import { CL_LANGS, CL_STRINGS } from "./company-live-i18n.js";
 import { plateText } from "./plate.js";
+import { withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 export const SESSION_STORE = "hushmile-company-session";
@@ -157,7 +158,7 @@ export function signInError(t, res) {
 
 export async function post(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
     let json = null;
     try { json = await res.json(); } catch {}
     return { status: res.status, body: json || {} };

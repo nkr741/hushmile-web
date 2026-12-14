@@ -11,6 +11,7 @@
 // The server SVG is shown only as an <img> (no script runs in an image) and
 // only when it is a plain SVG of at most 20 KB.
 import { PRIMARY_RELAY, language } from "./hushmile-viewer.js";
+import { withDeadline } from "./net1214.js";
 
 export const REPLAY_API = `${PRIMARY_RELAY}/v1/family/replay`;
 export const REPLAY_MAX_BYTES = 20480;
@@ -138,7 +139,7 @@ export async function readReplay(key, lang = language(), fetchFn = globalThis.fe
   if (!HEX32.test(String(key || ""))) return { error: "none" };
   let res;
   try {
-    res = await fetchFn(REPLAY_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, lang }), cache: "no-store", referrerPolicy: "no-referrer" });
+    res = await fetchFn(REPLAY_API, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, lang }), cache: "no-store", referrerPolicy: "no-referrer" }));
   } catch {
     return { error: "failed" };
   }

@@ -1,0 +1,62 @@
+// Audit 14 Dec 2026: every request has a deadline, so a weak signal ends in
+// the page's "check your internet" line and its retry, never an endless
+// "Loading…" or "Saving…".
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { withDeadline, REQUEST_MS, FILE_MS } from "../net1214.js";
+import { post as cabPost } from "../cab.js";
+import { post as checkPost } from "../check.js";
+import { post as livePost } from "../company-live.js";
+import { post as disputesPost } from "../company-disputes.js";
+import { post as moneyPost, file as moneyFile } from "../company-money.js";
+import { tourPost } from "../tour.js";
+import { readReplay } from "../replay1214.js";
+import { readDrop } from "../hushmile-viewer.js";
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+
+test("withDeadline adds an abort signal and keeps the caller's own", () => {
+  const got = withDeadline({ method: "POST" });
+  assert.equal(got.method, "POST");
+  assert.ok(got.signal instanceof AbortSignal);
+  const own = new AbortController().signal;
+  assert.equal(withDeadline({ signal: own }).signal, own);
+  assert.ok(withDeadline().signal instanceof AbortSignal);
+  assert.ok(REQUEST_MS >= 15000 && REQUEST_MS <= 30000);
+  assert.ok(FILE_MS > REQUEST_MS);
+});
+
+test("a request that never answers ends as offline instead of hanging", async () => {
+  const hang = (url, init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+  const keep = setTimeout(() => {}, 1000); // AbortSignal.timeout does not keep node awake
+  const res = await hang("x", withDeadline({}, 20)).then(() => "answered", () => "aborted");
+  clearTimeout(keep);
+  assert.equal(res, "aborted");
+});
+
+test("every page's request helper sends a deadline", async () => {
+  const seen = [];
+  const stub = async (url, init) => { seen.push(init && init.signal instanceof AbortSignal); return { ok: false, status: 503, json: async () => ({}), blob: async () => null }; };
+  await cabPost("/cab/more", {}, stub);
+  await checkPost("/slip/verify", {}, stub);
+  await livePost("/client/company/live", {}, stub);
+  await disputesPost("/client/company/disputes", {}, stub);
+  await moneyPost("/client/company/bill", {}, stub);
+  await moneyFile("/client/company/bill/pdf", {}, stub);
+  await tourPost("read", {}, stub);
+  await readReplay("a".repeat(32), "en", stub);
+  await readDrop("a".repeat(32), stub);
+  assert.equal(seen.length, 9);
+  assert.ok(seen.every(Boolean), JSON.stringify(seen));
+});
+
+test("no page script calls fetch without a deadline", () => {
+  for (const f of readdirSync(new URL("..", import.meta.url)).filter((n) => n.endsWith(".js") && n !== "sw.js" && n !== "net1214.js")) {
+    const src = read(f);
+    for (const m of src.matchAll(/\b(?:fetchFn|fetcher|fetch)\((?!\s*\))[^;\n]*/g)) {
+      if (/^fetch\(\s*\)|typeof fetch/.test(m[0])) continue;
+      assert.match(m[0], /withDeadline\(/, `${f}: ${m[0].slice(0, 90)}`);
+    }
+  }
+});

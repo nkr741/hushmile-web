@@ -5,6 +5,7 @@
 
 import { LANGUAGE_INFO, STRINGS } from "./i18n.js";
 import { SAFETY } from "./safety-config.js";
+import { withDeadline } from "./net1214.js";
 
 // ---- Language (same words as the app: lib/l10n/*.arb) ----------------------
 
@@ -177,7 +178,7 @@ export const DROP_EVERY_MS = 5 * 60000;
 export async function readDrop(key, fetchFn = globalThis.fetch) {
   if (!/^[0-9a-f]{32}$/.test(String(key || ""))) return null;
   try {
-    const res = await fetchFn(DROP_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+    const res = await fetchFn(DROP_API, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }));
     if (!res.ok) return null;
     const body = await res.json();
     const state = body && body.state;
@@ -240,7 +241,7 @@ export function photoKey(url) {
 export async function openDropFile(key, file, fetchFn = globalThis.fetch) {
   if (!/^[0-9a-f]{32}$/.test(String(key || "")) || !/^[0-9a-f]{32}$/.test(String(file || ""))) return null;
   try {
-    const res = await fetchFn(DROP_FILE_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, file }) });
+    const res = await fetchFn(DROP_FILE_API, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, file }) }));
     if (!res.ok) return null;
     const body = await res.json();
     return body && typeof body.url === "string" && body.url.startsWith(`${PRIMARY_RELAY}/v1/blob?`) ? body.url : null;
@@ -388,7 +389,7 @@ export function lookUpLinkKey(code, fetcher = globalThis.fetch, now = Date.now()
   const entry = { at: now, found: false, promise: null };
   entry.promise = (async () => {
     try {
-      const res = await fetcher(`${KEY_API}?id=${await escrowId(code)}`);
+      const res = await fetcher(`${KEY_API}?id=${await escrowId(code)}`, withDeadline());
       if (!res.ok) {
         if (res.status !== 404) keyLookups.delete(bare); // busy: ask again next minute
         return null;
@@ -420,7 +421,7 @@ export async function noteSeen(code, fetcher = globalThis.fetch, now = Date.now(
   for (const relay of relays) {
     try {
       // text/plain, no custom header: no CORS preflight. firebase=no as the app sends.
-      const res = await fetcher(`${relay}/${topic}?firebase=no`, { method: "POST", body });
+      const res = await fetcher(`${relay}/${topic}?firebase=no`, withDeadline({ method: "POST", body }));
       if (res.ok) return true;
     } catch {}
   }
@@ -722,7 +723,7 @@ async function latestOn(code, kind, since, fetcher, relays, link) {
 async function readRelay(relay, topic, code, kind, since, fetcher, link) {
   const key = `${relay}|${topic}`;
   const kept = kind === "dead" ? null : reads.get(key);
-  const res = await fetcher(`${relay}/${topic}/json?poll=1&since=${encodeURIComponent(kept && kept.lastId ? kept.lastId : since)}`);
+  const res = await fetcher(`${relay}/${topic}/json?poll=1&since=${encodeURIComponent(kept && kept.lastId ? kept.lastId : since)}`, withDeadline());
   if (res.status === 429 || res.status === 503) {
     const prev = resting.get(relay) || { strikes: 0 };
     const header = res.headers && typeof res.headers.get === "function" ? res.headers.get("Retry-After") : null;
@@ -865,7 +866,7 @@ export async function weakCellsAlong(points, fetcher = globalThis.fetch) {
   const out = {};
   await Promise.all(tilesAlong(points).map(async (tile) => {
     try {
-      const res = await fetcher(`${SIGNAL_API}?tile=${tile}`);
+      const res = await fetcher(`${SIGNAL_API}?tile=${tile}`, withDeadline());
       if (!res.ok) return;
       const body = await res.json();
       for (const c of Array.isArray(body.cells) ? body.cells : []) {

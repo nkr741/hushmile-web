@@ -12,6 +12,7 @@
 // hash of the key is kept on the server. The pure rules below are exported
 // for the tests (test/cab_test.mjs).
 import { CAB_LANGS, CAB_STRINGS } from "./cab-i18n.js";
+import { withDeadline } from "./net1214.js";
 
 export const API = "https://api.hushmile.com/v1";
 export const POLL_MS = 30000;
@@ -127,7 +128,7 @@ export function failText(t, status) {
 
 export async function post(path, body, fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetchFn(`${API}${path}`, withDeadline({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
     let json = null;
     try { json = await res.json(); } catch {}
     return { status: res.status, body: json || {} };
