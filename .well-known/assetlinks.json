@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.hushmile.journey",
+      "sha256_cert_fingerprints": [
+        "3F:7B:42:AD:92:29:4C:76:A3:FB:D1:50:3A:3A:FC:B3:15:64:C4:7F:03:DF:EB:1D:02:08:70:A0:19:B6:42:EA",
+        "E9:E2:E5:2B:15:33:FC:8D:9C:44:AD:40:80:1C:35:F4:1D:CC:A1:22:52:39:4B:BB:85:AC:05:3E:99:C1:BB:F7"
+      ]
+    }
+  }
+]
