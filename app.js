@@ -771,8 +771,13 @@ function start(input) {
   // API 1.6.9: a duty slip to sign (#s<key>) or a client statement (#c<key>).
   const page = pageFor(input);
   if (page) { location.replace(page); return; }
-  const { code: shown, key, drop, family } = readInput(input);
+  const { code: shown, key, drop, family, wa } = readInput(input);
   if (!shown && drop) return startDropOnly(drop);
+  // A WhatsApp family link: the journey is sealed for the Hushmile app only.
+  if (!shown && wa) {
+    $("sentence").textContent = t.webWaOnlyApp();
+    return;
+  }
   if (bareCode(shown).length !== 8) {
     // Typed something that is not a whole code: say so instead of doing nothing.
     if (String(input || "").trim()) {

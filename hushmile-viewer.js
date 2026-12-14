@@ -142,6 +142,7 @@ export function linkKeyFromText(text) {
  * reads only the code before the first dot, so such a link still opens.
  * From app 1.1.4 a company trip link also carries the family pass
  * (".f<32 hex>", API 1.6.9), in any order with ".d": then {..., family}.
+ * A link from Hushmile's WhatsApp ("#W<22 chars>", API 1.6.20): {code: "", key: null, wa}.
  */
 export function readInput(raw) {
   let text = String(raw || "").trim();
@@ -152,6 +153,10 @@ export function readInput(raw) {
   // The passenger's drop-off page (WhatsApp drop_code): "#d<key>", no journey.
   const only = /^d([0-9a-f]{32})$/i.exec(parts[0].trim());
   if (only && parts.length === 1) return { code: "", key: null, drop: only[1].toLowerCase() };
+  // A link Hushmile's own WhatsApp number sent (API 1.6.20, "#W<box id>"):
+  // the journey is sealed for the family member's Hushmile app, never a code.
+  const wa = /^W([A-Za-z0-9_-]{22})$/.exec(parts[0].trim());
+  if (wa && parts.length === 1) return { code: "", key: null, wa: wa[1] };
   const code = shownCode(parts[0]);
   let key = null;
   let drop = null;
