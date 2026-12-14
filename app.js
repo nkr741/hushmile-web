@@ -5,7 +5,7 @@ import { checkHash, rememberKey, rememberFamilyKey } from "./passkeys.js";
 import { CHECK_STRINGS } from "./check-i18n.js";
 import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushSupport, readPass, sendCheckin, stopLines, w as w114, cabLines, quietView, enquiryProblem, sendEnquiry } from "./gaps114.js";
 import { LANGUAGE_INFO } from "./i18n.js";
-import { readReplay, replayError, replayLines, rw, svgDataUrl } from "./replay1214.js";
+import { readReplay, replayButton, replayError, replayLines, rw, svgDataUrl } from "./replay1214.js";
 import { agencyName, bookedWith, footerParts, officeCall, reachedView, shareNote, shareOut } from "./family-ux.js";
 import { appFirst, appWords, openAppLink, playLink } from "./appfirst.js";
 
@@ -611,8 +611,9 @@ function paintReplay(pass) {
   $("replay-intro").textContent = replayBusy ? rw("loading") : got && got.error ? replayError(got.error) : rw("intro");
   const btn = $("replay-btn");
   btn.disabled = replayBusy;
-  btn.hidden = replayBusy || (got && (got.error === "off" || got.error === "none" || got.error === "not_open"));
-  btn.textContent = shown ? rw("again") : got && got.error ? rw("retry") : rw("open");
+  const look = replayButton(got, replayBusy);
+  btn.hidden = look.hidden;
+  btn.textContent = look.label;
   const fig = $("replay-fig");
   fig.hidden = !(shown && got.svg);
   if (!fig.hidden) {

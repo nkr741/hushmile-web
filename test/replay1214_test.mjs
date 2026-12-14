@@ -95,3 +95,14 @@ test("the pass carries the replay flag; the page has the section", () => {
   assert.match(check, /replayCheck\(v\.route\)/);
   assert.match(check, /replayCheck\(res\.body\.summary\.route\)/);
 });
+
+test("audit: the replay button offers nothing to play when the trip came back without a picture", async () => {
+  const { replayButton } = await import("../replay1214.js");
+  const rp = { core: { km: 12 }, from: "A", to: "B" };
+  assert.deepEqual(replayButton(null, false, "en"), { hidden: false, label: "See how the trip went" });
+  assert.equal(replayButton(null, true, "en").hidden, true);
+  assert.deepEqual(replayButton({ replay: rp, svg: "<svg></svg>" }, false, "en"), { hidden: false, label: "Play again" });
+  assert.equal(replayButton({ replay: rp, svg: null }, false, "en").hidden, true);
+  assert.deepEqual(replayButton({ error: "failed" }, false, "en"), { hidden: false, label: "Try again" });
+  for (const e of ["off", "none", "not_open"]) assert.equal(replayButton({ error: e }, false, "en").hidden, true, e);
+});

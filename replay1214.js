@@ -133,7 +133,8 @@ const int = (v) => (Number.isInteger(v) ? v : null);
 
 /**
  * POST /v1/family/replay {key, lang}. {replay, svg} on success, otherwise
- * {error}: off (410), not_open, none (no_replay or 404), busy (429), failed.
+ * {error}: off (410), not_open, none (no_replay or 404), failed (also a busy
+ * server, 429: the family taps Try again).
  */
 export async function readReplay(key, lang = language(), fetchFn = globalThis.fetch) {
   if (!HEX32.test(String(key || ""))) return { error: "none" };
@@ -183,6 +184,19 @@ export function replayLines(rp, lang = language()) {
   }
   for (const g of Array.isArray(c.gaps) ? c.gaps : []) if (int(g.min) > 0) out.push(rw("gap", { min: g.min }, lang));
   return out;
+}
+
+/**
+ * The replay button: hidden while loading, after an answer that will not
+ * change (off, none, not open) and when the trip came back without a picture
+ * (nothing to play again); "Play again" with a picture, "Try again" after a
+ * failure, else "See how the trip went".
+ */
+export function replayButton(got, busy, lang = language()) {
+  const shown = !!(got && got.replay);
+  const hidden = !!busy || !!(got && (got.error === "off" || got.error === "none" || got.error === "not_open")) || (shown && !got.svg);
+  const label = shown ? rw("again", {}, lang) : got && got.error ? rw("retry", {}, lang) : rw("open", {}, lang);
+  return { hidden, label };
 }
 
 /** The family's error line. */
