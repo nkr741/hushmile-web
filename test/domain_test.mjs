@@ -40,3 +40,9 @@ test("viewer pages use relative asset paths, no /hushmile-web/ base", () => {
   assert.match(read("index.html"), /src="\.\/app\.js"/);
   assert.match(read("index.html"), /href="\.\/vendor\/leaflet\.css"/);
 });
+
+test("audit: the 404 page links the site's home (not the missing folder) and fits a phone", () => {
+  const html = read("404.html");
+  assert.match(html, /<a href="\/">Open Hushmile<\/a>/);
+  assert.match(html, /name="viewport"/);
+});
