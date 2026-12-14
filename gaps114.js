@@ -115,6 +115,8 @@ export function readStory(b) {
   if (b.bookAgain && typeof b.bookAgain === "object" && text(b.bookAgain.agency, 80)) {
     out.bookAgain = { agency: text(b.bookAgain.agency, 80), phone: text(b.bookAgain.phone, 20) };
   }
+  // API 1.6.17: the Reached Safe trip replay is open (arrival + 7 days).
+  out.replay = b.replay === true;
   return out;
 }
 

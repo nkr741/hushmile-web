@@ -4,6 +4,8 @@ import test from "node:test";
 import * as viewer from "../hushmile-viewer.js";
 import { readFileSync } from "node:fs";
 import { delayReason, endSentence, roadLines, setLanguage, viewState } from "../hushmile-viewer.js";
+import { STRINGS } from "../i18n.js";
+const t = (l) => STRINGS[l];
 
 const points = [[17.41, 78.37], [17.415, 78.41]];
 const trip = { name: "Naveen", from: "Lanco Hills Rd", to: "Lakshmi Nagar Colony", start: 0, totalKm: 10.5, speedKmh: 30, points };
@@ -26,26 +28,28 @@ test("ended elsewhere and expired read differently", () => {
   assert.match(endSentence({ end: "expired", endAt: 5 }, trip, "Naveen", trip.to).sentence, /older app version/);
   const state = viewState({ trip, spot: { km: 3, revoked: true, end: "ended", endAt: 5, endPlace: "X", updatedAt: 5 }, now: 10 });
   assert.equal(state.title, "Tracking stopped");
-  assert.equal("speed" in state, false);
+  assert.equal(state.speed, null, "no speed once the trip has stopped");
 });
 
-test("never a speed: not from a new phone, not from an older phone's kmh (app 1.1.2)", () => {
+test("speed now for families, only while moving and fresh (app 1.1.5, Naveen 14 Dec 2026)", () => {
   const now = 1_000_000_000;
-  assert.equal(viewer.speedLine, undefined);
+  const moving = { km: 3, updatedAt: now - 60000, kmh: 40.4, moving: true, movingAt: now - 60000 };
+  const words = { en: "Speed now: 40 km/h", te: "40", hi: "40", ta: "40", kn: "40" };
   for (const lang of ["en", "te", "hi", "ta", "kn"]) {
     setLanguage(lang);
-    const state = viewState({ trip, spot: { km: 3, updatedAt: now - 60000, kmh: 40, avgKmh: 38, kmhAt: now - 60000, moving: true, movingAt: now - 60000 }, now });
-    assert.equal("speed" in state, false);
-    const text = JSON.stringify(state);
-    assert.doesNotMatch(text, /km\/h|किमी\/घंटा|கி\.மீ\/மணி|ಕಿ\.ಮೀ\/ಗಂ|గంటకు|\b40\b/);
+    const state = viewState({ trip, spot: moving, now });
+    assert.equal(state.speed, 40);
+    assert.doesNotMatch(state.sentence, /km\/h/, "the speed is its own line, never in the sentence");
+    assert.ok(t(lang).webSpeedNow({ kmh: 40 }).includes(words[lang]));
   }
   setLanguage("en");
+  assert.equal(viewer.speedNow({ ...moving, moving: false }, now), null, "stopped: no speed");
+  assert.equal(viewer.speedNow({ ...moving, movingAt: now - 3 * 60000 }, now), null, "old update: no speed");
+  assert.equal(viewer.speedNow({ km: 3, kmh: 40, updatedAt: now }, now), null, "older phone without moving: no speed");
+  assert.equal(viewer.speedNow({ ...moving, kmh: 400 }, now), null, "nonsense: no speed");
+  assert.equal(viewer.speedNow(null, now), null);
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.doesNotMatch(page, /id="speed"/);
-  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.doesNotMatch(app, /state\.speed|km\/h/);
-  const strings = readFileSync(new URL("../i18n.js", import.meta.url), "utf8");
-  assert.doesNotMatch(strings, /speedNow|speedAvg|speedAt|km\/h|किमी\/घंटा|கி\.மீ\/மணி|ಕಿ\.ಮೀ\/ಗಂ/);
+  assert.match(page, /id="speed" hidden/);
 });
 
 test("road facts and Google traffic as the late reason (app 1.4.0); older phones show none", () => {
