@@ -1,0 +1,119 @@
+#!/bin/bash
+# hushmile-uptime-check — the outside view of api.hushmile.com, for a cron job
+# on ANY machine other than the droplet (a laptop, a second cheap VM, or a
+# scheduled GitHub Actions job; see docs/server-scaling-plan.md):
+#
+#   */5 * * * * HUSHMILE_ALERT_NTFY=https://ntfy.sh/<long-random-topic> /path/hushmile-uptime-check
+#
+# Checks:
+#   1. GET /v1/health: HTTP 200, "ok":true; "status":"degraded" is a warning
+#      (FCM key rejected, FCM sends failing, Google resting or budget spent).
+#   2. A relay round trip: publish a random message (X-Firebase: no, not
+#      forwarded anywhere), read it back with a poll. Proves Caddy, TLS and ntfy
+#      end to end, which /v1/health alone does not.
+#   3. TLS: the certificate has more than TLS_WARN_DAYS left (Caddy renews at
+#      about 30 days; under 21 means renewal is failing).
+#   4. The app's fallback relay (ntfy.sh) answers — if both are down, journeys stop.
+#
+# Exit 0 = all good, 1 = warning, 2 = critical. On a change of state (and
+# every REPEAT_EVERY seconds while still bad) it sends an alert to
+# HUSHMILE_ALERT_NTFY (an ntfy topic URL; ntfy.sh is fine; use a long random
+# topic name) and/or HUSHMILE_ALERT_WEBHOOK (JSON POST {"text": ...}, e.g. a
+# Slack or Discord incoming webhook). Without either it just prints.
+set -u
+BASE=${HUSHMILE_BASE:-https://api.hushmile.com}
+FALLBACK=${HUSHMILE_FALLBACK:-https://ntfy.sh}
+TLS_HOST=${TLS_HOST:-api.hushmile.com}
+TLS_PORT=${TLS_PORT:-443}
+TLS_WARN_DAYS=${TLS_WARN_DAYS:-21}
+CHECK_TLS=${CHECK_TLS:-1}
+CHECK_FALLBACK=${CHECK_FALLBACK:-1}
+SLOW_MS=${SLOW_MS:-3000}
+STATE_FILE=${STATE_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/hushmile-uptime.state}
+REPEAT_EVERY=${REPEAT_EVERY:-3600}
+CURL=(curl -sS -m 10 -A hushmile-uptime-check)
+
+problems=()
+warnings=()
+crit() { problems+=("$1"); }
+warn() { warnings+=("$1"); }
+ms() { awk -v s="$1" 'BEGIN{printf "%d", s*1000}'; }
+
+# 1. health
+health_file=$(mktemp)
+trap 'rm -f "$health_file"' EXIT
+read -r code took < <("${CURL[@]}" -o "$health_file" -w '%{http_code} %{time_total}\n' "$BASE/v1/health" 2>/dev/null || echo "000 0")
+body=$(cat "$health_file" 2>/dev/null)
+if [ "$code" != 200 ]; then
+	crit "health: HTTP $code $(printf '%s' "$body" | head -c 200)"
+elif ! printf '%s' "$body" | grep -q '"ok":true'; then
+	crit "health: not ok: $(printf '%s' "$body" | head -c 200)"
+else
+	if printf '%s' "$body" | grep -q '"status":"degraded"'; then
+		warn "health: degraded: $(printf '%s' "$body" | grep -o '"checks":.*' | head -c 300)"
+	fi
+	[ "$(ms "$took")" -gt "$SLOW_MS" ] && warn "health: slow ($(ms "$took") ms)"
+fi
+
+# 2. relay round trip
+topic="hm_uptime_$(head -c 9 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+marker="uptime-$(date +%s)-$RANDOM"
+read -r pcode ptook < <("${CURL[@]}" -o /dev/null -w '%{http_code} %{time_total}\n' -H "X-Firebase: no" -d "$marker" "$BASE/$topic" 2>/dev/null || echo "000 0")
+if [ "$pcode" != 200 ]; then
+	crit "relay: publish HTTP $pcode"
+else
+	got=$("${CURL[@]}" "$BASE/$topic/json?poll=1&since=5m" 2>/dev/null)
+	if ! printf '%s' "$got" | grep -q "$marker"; then
+		crit "relay: published message not read back"
+	elif [ "$(ms "$ptook")" -gt "$SLOW_MS" ]; then
+		warn "relay: slow publish ($(ms "$ptook") ms)"
+	fi
+fi
+
+# 3. TLS certificate
+if [ "$CHECK_TLS" = 1 ]; then
+	end=$(echo | openssl s_client -connect "$TLS_HOST:$TLS_PORT" -servername "$TLS_HOST" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+	if [ -z "$end" ]; then
+		crit "tls: no certificate from $TLS_HOST:$TLS_PORT"
+	else
+		days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+		if [ "$days" -lt 7 ]; then
+			crit "tls: certificate expires in $days days ($end)"
+		elif [ "$days" -lt "$TLS_WARN_DAYS" ]; then
+			warn "tls: certificate expires in $days days ($end); Caddy should have renewed it (journalctl -u caddy | grep -i renew)"
+		fi
+	fi
+fi
+
+# 4. fallback relay
+if [ "$CHECK_FALLBACK" = 1 ]; then
+	if ! "${CURL[@]}" "$FALLBACK/v1/health" 2>/dev/null | grep -q '"healthy":true'; then
+		warn "fallback relay $FALLBACK is not healthy"
+	fi
+fi
+
+state=ok rc=0
+if [ ${#problems[@]} -gt 0 ]; then state=critical rc=2; elif [ ${#warnings[@]} -gt 0 ]; then state=warning rc=1; fi
+summary="$state"
+for p in "${problems[@]}" "${warnings[@]}"; do summary+=$'\n- '"$p"; done
+echo "$(date -u +%FT%TZ) $BASE $summary"
+
+# alert on change of state, or every REPEAT_EVERY s while not ok
+mkdir -p "$(dirname "$STATE_FILE")"
+read -r last_state last_alert <"$STATE_FILE" 2>/dev/null || { last_state=ok; last_alert=0; }
+now=$(date +%s)
+if [ "$state" != "$last_state" ] || { [ "$state" != ok ] && [ $((now - ${last_alert:-0})) -ge "$REPEAT_EVERY" ]; }; then
+	title="Hushmile server: $state"
+	[ "$state" = ok ] && title="Hushmile server: recovered"
+	if [ -n "${HUSHMILE_ALERT_NTFY:-}" ]; then
+		prio=default; [ "$state" = critical ] && prio=urgent; [ "$state" = warning ] && prio=high
+		"${CURL[@]}" -o /dev/null -H "Title: $title" -H "Priority: $prio" -H "Tags: rotating_light" -d "$summary" "$HUSHMILE_ALERT_NTFY" || echo "alert to ntfy failed" >&2
+	fi
+	if [ -n "${HUSHMILE_ALERT_WEBHOOK:-}" ]; then
+		payload=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1] + "\n" + sys.argv[2]}))' "$title" "$summary")
+		"${CURL[@]}" -o /dev/null -H "Content-Type: application/json" -d "$payload" "$HUSHMILE_ALERT_WEBHOOK" || echo "alert to webhook failed" >&2
+	fi
+	last_alert=$now
+fi
+echo "$state $last_alert" >"$STATE_FILE"
+exit $rc

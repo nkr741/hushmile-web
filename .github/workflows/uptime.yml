@@ -1,0 +1,51 @@
+# The outside view of api.hushmile.com every 5 minutes (Dec 15 review).
+# The script is a copy of server/deploy/hushmile-uptime-check in the app repo.
+# This repo is public, so these runs cost no Actions minutes.
+#
+# Alerts: add a repository secret HUSHMILE_ALERT_NTFY with an ntfy topic URL
+# (for example https://ntfy.sh/<long random topic>, subscribed in the ntfy app
+# on your phone). Without it the runs only show red or green here.
+# Notes: GitHub can delay scheduled runs by several minutes, and turns off
+# schedules in a repo with no commits for 60 days (Actions tab, Enable).
+name: uptime
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/uptime
+      # The last state (so an alert goes on a change and then hourly, not every run).
+      - uses: actions/cache/restore@v4
+        with:
+          path: .uptime-state
+          key: uptime-state-${{ github.run_id }}
+          restore-keys: uptime-state-
+      - name: Check api.hushmile.com from outside
+        env:
+          HUSHMILE_ALERT_NTFY: ${{ secrets.HUSHMILE_ALERT_NTFY }}
+          STATE_FILE: ${{ github.workspace }}/.uptime-state/state
+        run: |
+          mkdir -p .uptime-state
+          set +e
+          .github/uptime/hushmile-uptime-check
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_ENV"
+          # 1 = warning (degraded): green with a note; 2 = down: red.
+          [ "$rc" -eq 2 ] && exit 1
+          exit 0
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .uptime-state
+          key: uptime-state-${{ github.run_id }}
