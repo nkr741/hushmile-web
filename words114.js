@@ -7,6 +7,9 @@
 
 export const WORDS114 = {
   en: {
+    // Dec 15 review (brand): honest updates, said on the page.
+    honestTitle: "Why updates are not every second",
+    honestBody: "Hushmile shows only what the phone really sent, with the time it was sent. It never guesses where the vehicle is. When the phone has no signal, this page says so and keeps the last update.",
     // App 1.1.4 story items 1 to 3.
     cabNow: "Now driving: {driver} · {vehicle}",
     cabChanged: "Driver or vehicle changed {at}. Same link, same trip.",
@@ -241,6 +244,9 @@ export const WORDS114 = {
     footOwn: "Share your own trips free.",
   },
   hi: {
+    // Dec 15 review (brand): honest updates, said on the page.
+    honestTitle: "अपडेट हर सेकंड क्यों नहीं आते",
+    honestBody: "Hushmile वही दिखाता है जो फ़ोन ने सच में भेजा, भेजने के समय के साथ। गाड़ी कहाँ है, इसका अंदाज़ा कभी नहीं लगाता। फ़ोन में सिग्नल न हो तो यह पेज साफ़ बताता है और आख़िरी अपडेट दिखाता रहता है।",
     // App 1.1.4 story items 1 to 3.
     cabNow: "अभी गाड़ी चला रहे हैं: {driver} · {vehicle}",
     cabChanged: "ड्राइवर या गाड़ी {at} बदली। वही लिंक, वही यात्रा।",
@@ -475,6 +481,9 @@ export const WORDS114 = {
     footOwn: "अपनी यात्राएँ भी मुफ़्त में शेयर करें।",
   },
   te: {
+    // Dec 15 review (brand): honest updates, said on the page.
+    honestTitle: "అప్\u200cడేట్\u200cలు ప్రతి సెకనూ ఎందుకు రావు",
+    honestBody: "ఫోన్ నిజంగా పంపినదాన్నే, అది పంపిన సమయంతో సహా Hushmile చూపిస్తుంది. వాహనం ఎక్కడ ఉందో ఎప్పుడూ ఊహించి చూపదు. ఫోన్\u200cకు సిగ్నల్ లేకపోతే ఈ పేజీ ఆ విషయం చెబుతుంది, చివరి అప్\u200cడేట్\u200cను చూపిస్తూనే ఉంటుంది.",
     // App 1.1.4 story items 1 to 3.
     cabNow: "ఇప్పుడు నడుపుతున్నవారు: {driver} · {vehicle}",
     cabChanged: "డ్రైవర్ లేదా వాహనం {at} మారింది. అదే లింక్, అదే ప్రయాణం.",
@@ -709,6 +718,9 @@ export const WORDS114 = {
     footOwn: "మీ ప్రయాణాలు కూడా ఉచితంగా షేర్ చేయండి.",
   },
   ta: {
+    // Dec 15 review (brand): honest updates, said on the page.
+    honestTitle: "தகவல் ஏன் ஒவ்வொரு நொடியும் வருவதில்லை",
+    honestBody: "போன் உண்மையில் அனுப்பியதை மட்டுமே, அனுப்பிய நேரத்துடன் Hushmile காட்டும். வண்டி எங்கே இருக்கிறது என்று ஒருபோதும் ஊகித்துக் காட்டாது. போனில் சிக்னல் இல்லையென்றால் இந்தப் பக்கம் அதைச் சொல்லும், கடைசி தகவலைக் காட்டிக்கொண்டே இருக்கும்.",
     // App 1.1.4 story items 1 to 3.
     cabNow: "இப்போது ஓட்டுபவர்: {driver} · {vehicle}",
     cabChanged: "ஓட்டுநர் அல்லது வாகனம் {at} மாறியது. அதே இணைப்பு, அதே பயணம்.",
@@ -943,6 +955,9 @@ export const WORDS114 = {
     footOwn: "உங்க பயணங்களையும் இலவசமா பகிருங்க.",
   },
   kn: {
+    // Dec 15 review (brand): honest updates, said on the page.
+    honestTitle: "ಅಪ್\u200cಡೇಟ್\u200cಗಳು ಪ್ರತಿ ಸೆಕೆಂಡ್ ಏಕೆ ಬರುವುದಿಲ್ಲ",
+    honestBody: "ಫೋನ್ ನಿಜವಾಗಿ ಕಳುಹಿಸಿದ್ದನ್ನು ಮಾತ್ರ, ಕಳುಹಿಸಿದ ಸಮಯದೊಂದಿಗೆ Hushmile ತೋರಿಸುತ್ತದೆ. ವಾಹನ ಎಲ್ಲಿದೆ ಎಂದು ಎಂದಿಗೂ ಊಹಿಸಿ ತೋರಿಸುವುದಿಲ್ಲ. ಫೋನ್\u200cಗೆ ಸಿಗ್ನಲ್ ಇಲ್ಲದಿದ್ದರೆ ಈ ಪುಟ ಅದನ್ನು ಹೇಳುತ್ತದೆ, ಕೊನೆಯ ಅಪ್\u200cಡೇಟ್ ತೋರಿಸುತ್ತಲೇ ಇರುತ್ತದೆ.",
     // App 1.1.4 story items 1 to 3.
     cabNow: "ಈಗ ಓಡಿಸುತ್ತಿರುವವರು: {driver} · {vehicle}",
     cabChanged: "ಚಾಲಕ ಅಥವಾ ವಾಹನ {at} ಬದಲಾಯಿತು. ಅದೇ ಲಿಂಕ್, ಅದೇ ಪ್ರಯಾಣ.",

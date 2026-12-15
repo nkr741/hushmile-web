@@ -38,6 +38,8 @@ function paintPage() {
   $("legend-driven-text").textContent = t.mapLegendDriven();
   labelMap();
   $("share-btn").textContent = w114("shareBtn");
+  $("honest-title").textContent = w114("honestTitle");
+  $("honest-body").textContent = w114("honestBody");
   paintBrand();
   const select = $("lang");
   select.replaceChildren();
@@ -93,6 +95,7 @@ function show(state) {
   $("body").textContent = state.body || "";
   $("body").hidden = !state.body;
   $("status").querySelector(".facts").hidden = waiting;
+  $("honest").hidden = waiting;
   $("last").textContent = t.lastUpdate({ at: state.lastUpdate ? `${clock(state.lastUpdate)} · ${t.minAgo({ n: Math.floor((Date.now() - state.lastUpdate) / 60000) })}` : t.notYetReceived() });
   // The km left is on the stone now; the fact stays only when no stone shows.
   $("left").textContent = state.kmLeft != null && !(state.totalKm > 0) ? t.kmLeft({ km: kmFigure(state.kmLeft) }) : "";

@@ -101,6 +101,7 @@
     #again.joined p:first-of-type { margin-top: 0; padding-top: 12px; border-top: 1px solid var(--line); }
     .office-call { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 12px; padding: 0 18px; border-radius: 14px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; }
     .booked-with { margin: -6px 0 14px; font-size: 1.35rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+    .honest { margin-top: 10px; color: var(--muted); } .honest summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; } .honest p { margin: 4px 0 0; }
     .sent-by { margin-bottom: 0; } .sent-by + .note { margin-top: 6px; }
     /* App 1.1.5: on Android a family journey opens in the app (appfirst.js); only an SOS shows here. */
     .app-first { margin: 8px 0 20px; padding: 22px 18px; border-radius: 24px; border: 1.5px solid var(--line); text-align: center; }
@@ -126,6 +127,7 @@
       <p class="body" id="body" hidden></p>
       <div id="ending" class="ending" hidden><button type="button" id="share-btn" class="share-btn">Share</button><p id="share-note" class="small" role="status" hidden></p></div>
       <div class="facts"><span id="last"></span><span id="left"></span><span id="speed" hidden></span><span id="battery"></span></div>
+      <details id="honest" class="honest small"><summary id="honest-title"></summary><p id="honest-body"></p></details>
       <div class="days" id="days" hidden></div>
       <div id="roads" class="roads" hidden></div>
       <div id="itin" class="itin" hidden></div>
