@@ -252,3 +252,19 @@ test("the page: strict CSP, the API only, one module script", () => {
   assert.ok(!/innerHTML|eval\(|new Function/.test(js));
   assert.ok(!/wa\.me|mailto:|sendMessage/.test(js), "nothing is sent from the portal");
 });
+
+test("trip request rejects impossible calendar dates and times instead of rolling over", () => {
+  const form = { empCode: "TEST", from: "Office", to: "Airport" };
+  for (const when of ["2027-02-29T09:30", "2027-02-30T09:30", "2027-04-31T12:00", "2027-13-01T09:30", "2027-01-00T09:30", "2027-01-21T24:00", "2027-01-21T25:00", "2027-01-21T09:60"]) {
+    assert.ok(Number.isNaN(istMs(when)), when);
+    assert.equal(askBody({ key: HEX }, { ...form, when }), null, when);
+  }
+  for (const [when, expected] of [
+    ["2028-02-29T09:30", Date.UTC(2028, 1, 29, 4, 0)],
+    ["2027-02-28T23:59", Date.UTC(2027, 1, 28, 18, 29)],
+    ["2027-01-01T00:00", Date.UTC(2026, 11, 31, 18, 30)],
+  ]) {
+    assert.equal(istMs(when), expected, when);
+    assert.equal(askBody({ key: HEX }, { ...form, when }).departBy, expected);
+  }
+});
