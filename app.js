@@ -1,3 +1,4 @@
+import { staleMarker } from "./hushmile-viewer.js";
 import { createMap } from "./map-view.js";
 import { mapConfig } from "./map-config.js";
 import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, openDropFile, photoKey, tripCard, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
@@ -362,7 +363,7 @@ function leafletMap(el) {
         L.circleMarker([lat, lng], { radius: 4, color: "#fff", fillColor: c.driven, fillOpacity: 0.85, weight: 1.5 }).addTo(layers);
       }
       if (data.last) {
-        const stale = data.last.at != null && Date.now() - data.last.at > 15 * 60000;
+        const stale = staleMarker(data);
         if (data.last.acc) L.circle([data.last.lat, data.last.lng], { radius: data.last.acc, color: stale ? c.stale : c.driven, weight: 1, fillOpacity: 0.14 }).addTo(layers);
         const mark = Array.isArray(data.last.mark) ? data.last.mark : [data.last.lat, data.last.lng];
         L.circleMarker(mark, { radius: 9, color: "#fff", weight: 3, fillColor: stale ? c.stale : c.driven, fillOpacity: 1 })

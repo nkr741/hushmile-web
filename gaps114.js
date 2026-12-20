@@ -3,7 +3,7 @@
 // the routes to the duty slip signing page (#s<key>), the client statement
 // page (#c<key>) and the company page (#m<key>). Families never sign in: the pass key in the link is all the
 // server sees, always in a POST body, never in a URL.
-import { PRIMARY_RELAY, clock, language, t } from "./hushmile-viewer.js";
+import { PRIMARY_RELAY, clock, dayAndClock, language, t } from "./hushmile-viewer.js";
 import { words114 } from "./words114.js";
 import { plateText } from "./plate.js";
 import { FILE_MS, withDeadline } from "./net1214.js";
@@ -92,7 +92,13 @@ export async function readPass(key, fetchFn = globalThis.fetch) {
     const b = got.body;
     const state = ["active", "expired", "off"].includes(b.state) ? b.state : null;
     if (!state) return null;
-    return { state, expiresAt: num(b.expiresAt), push: b.push === true, night: readNight(b.night), stops: readStops(b.stops), ...readStory(b) };
+    const evidence = {};
+    if (state === "active" && b.startState === "driver_pin" && num(b.confirmedAt) > 0 && b.confirmedAt <= (num(b.now) || Date.now())) {
+      evidence.confirmedAt = b.confirmedAt;
+    } else if (state === "active" && b.startState === "not_confirmed" && b.confirmedAt == null && num(b.scheduledAt) > 0 && b.scheduledAt < (num(b.now) || Date.now())) {
+      evidence.minutesLate = Math.floor(((num(b.now) || Date.now()) - b.scheduledAt) / 60000);
+    }
+    return { state, ...evidence, expiresAt: num(b.expiresAt), push: b.push === true, night: readNight(b.night), stops: readStops(b.stops), ...readStory(b) };
   } catch {
     return null;
   }
@@ -188,7 +194,11 @@ export function passLine(pass, now = Date.now()) {
   if (!pass) return "";
   if (pass.state === "off") return w("passOff");
   if (pass.state === "expired" || (pass.expiresAt && pass.expiresAt <= now)) return w("passEnded");
-  if (pass.state === "active" && pass.expiresAt) return w("passUntil", { at: whenText(pass.expiresAt) });
+  if (pass.state === "active" && pass.expiresAt) {
+    const evidence = pass.confirmedAt ? t.foPinStarted({ time: dayAndClock(pass.confirmedAt, now) })
+      : pass.minutesLate != null ? t.opsLateStart({ n: pass.minutesLate }) : "";
+    return [evidence, w("passUntil", { at: whenText(pass.expiresAt) })].filter(Boolean).join(" · ");
+  }
   return "";
 }
 

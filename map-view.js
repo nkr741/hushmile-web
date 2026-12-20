@@ -1,3 +1,4 @@
+import { staleMarker } from "./hushmile-viewer.js";
 // The journey map on the web page, in the Milestone look (Dec 2026): the road
 // ahead in blue and the road behind in green (both with a casing), the road
 // taken so far in green, km stones beside the road that turn green as the
@@ -282,7 +283,7 @@ function maplibreMap(gl, el) {
     const f = mapFeatures(data);
     for (const id of Object.keys(f)) map.getSource(id).setData(f[id]);
     if (data.last && data.last.acc) map.setPaintProperty("halo", "circle-radius", haloRadius(data.last.acc, data.last.lat));
-    const stale = data.last && data.last.at != null && Date.now() - data.last.at > 15 * 60000;
+    const stale = staleMarker(data);
     if (data.last) map.setPaintProperty("halo", "circle-color", stale ? colors.stale : colors.driven);
     const place = (key, el, lngLat, opts = {}) => {
       if (!lngLat) {
