@@ -1522,7 +1522,7 @@ export function mapData(trip, spot) {
     if (on) last.mark = on;
   }
   if (!route.length && !trail.length && !last) return null;
-  return { route, trail, last };
+  return { route, trail, last, ...(Number(spot?.every) > 0 ? { every: Number(spot.every) } : {}) };
 }
 
 /** How near the route a place is drawn on it, metres (same as the app). */
@@ -1642,4 +1642,9 @@ export function oneAtATime(run) {
     }
   };
   return go;
+}
+
+
+export function staleMarker(data, now = Date.now()) {
+  return data.last?.at != null && now - data.last.at >= staleAfter(data.every);
 }

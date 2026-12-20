@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.hushmile.com; img-src 'self' data: https://tile.openstreetmap.org; base-uri 'none'; form-action 'none'">
+<title>Hushmile</title>
+<link rel="stylesheet" href="./vendor/leaflet.css">
+<link rel="icon" href="./favicon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#10243a;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:clamp(14px,4vw,32px)}
+header{display:flex;align-items:center;gap:10px;margin-bottom:24px;font-size:1.22rem;font-weight:750}
+select,button{min-height:48px;font:inherit;padding:8px 12px;border:1px solid #bacadd;border-radius:14px;background:white;color:#143659}
+select{margin-left:auto;font-size:1rem;max-width:48%}button{cursor:pointer;max-width:100%;font-weight:600}
+article{background:white;box-shadow:0 4px 24px #10243a0c;border-radius:24px;padding:clamp(16px,4vw,28px)}
+h1{font-size:clamp(1.35rem,5vw,1.85rem);line-height:1.3;margin:.3em 0 .6em;overflow-wrap:anywhere}
+p{margin:.5em 0}#plate{color:#0962bd;font-weight:700;letter-spacing:.03em}
+#map{height:clamp(210px,34vh,340px);border-radius:16px;margin:12px 0}#confirm{background:#0860bb;color:white;width:100%;margin:12px 0}
+#age{color:#106441;font-weight:650}#age.old{color:#914100}
+footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px;color:#485e77;font-size:.94rem}
+#until{flex:1}button:disabled{opacity:.6} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><img src="./favicon.png" alt="" width="34" height="34"> Hushmile<select id="language" aria-label="Language"></select></header>
+<article>
+<div id="plate"></div>
+<h1 id="status" aria-live="polite">…</h1>
+<p id="start"></p><p id="pickup"></p><p id="boarded"></p>
+<button id="confirm" hidden></button>
+<div id="map" hidden></div>
+<p id="age"></p>
+<footer><span id="until"></span><button id="refresh" hidden></button></footer>
+</article>
+<p id="notice"></p>
+</main>
+<script src="./vendor/leaflet.js"></script>
+<script type="module" src="./recipient.js"></script>
+</body></html>

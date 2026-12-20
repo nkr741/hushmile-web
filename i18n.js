@@ -2,6 +2,10 @@
 export const LANGUAGE_INFO = {"en": {"label": "English", "upperAmPm": false}, "te": {"label": "తెలుగు", "upperAmPm": false}, "hi": {"label": "हिन्दी", "upperAmPm": false}, "ta": {"label": "தமிழ்", "upperAmPm": false}, "kn": {"label": "ಕನ್ನಡ", "upperAmPm": false}};
 export const STRINGS = {
   en: {
+    opsLateStart: (a = {}) => `Start not confirmed · ${a.n} min past scheduled departure`,
+    foPassOff: (a = {}) => `This link was turned off by the travel office.`,
+    foPassEnded: (a = {}) => `This link has ended.`,
+    foPinStarted: (a = {}) => `Driver PIN verified at ${a.time}`,
     privacy: (a = {}) => `Privacy`,
     copy: (a = {}) => `Copy`,
     codeNotOpen: (a = {}) => `That Journey Code is not open. Ask them to send it again.`,
@@ -340,6 +344,10 @@ export const STRINGS = {
     webSwReached: (a = {}) => `reached`,
   },
   te: {
+    opsLateStart: (a = {}) => `ప్రయాణ ప్రారంభం నిర్ధారణ కాలేదు · నిర్ణీత సమయం దాటి ${a.n} నిమిషాలు`,
+    foPassOff: (a = {}) => `ట్రావెల్ ఆఫీస్ ఈ లింక్‌ను ఆపేసింది.`,
+    foPassEnded: (a = {}) => `ఈ లింక్ ముగిసింది.`,
+    foPinStarted: (a = {}) => `డ్రైవర్ పిన్ ధృవీకరణ సమయం ${a.time}`,
     privacy: (a = {}) => `ప్రైవసీ`,
     copy: (a = {}) => `కాపీ`,
     codeNotOpen: (a = {}) => `ఈ జర్నీ కోడ్ ఇప్పుడు పనిచేయడం లేదు. మళ్లీ పంపమని వారిని అడగండి.`,
@@ -678,6 +686,10 @@ export const STRINGS = {
     webSwReached: (a = {}) => `చేరుకున్నారు`,
   },
   hi: {
+    opsLateStart: (a = {}) => `यात्रा शुरू होने की पुष्टि नहीं हुई · तय समय से ${a.n} मिनट बाद`,
+    foPassOff: (a = {}) => `ट्रैवल ऑफ़िस ने यह लिंक बंद कर दिया है।`,
+    foPassEnded: (a = {}) => `यह लिंक खत्म हो गया है।`,
+    foPinStarted: (a = {}) => `ड्राइवर के पिन की पुष्टि ${a.time} पर हुई`,
     privacy: (a = {}) => `प्राइवेसी`,
     copy: (a = {}) => `कॉपी`,
     codeNotOpen: (a = {}) => `यह जर्नी कोड अभी खुला नहीं है। उनसे दोबारा भेजने को कहें।`,
@@ -1016,6 +1028,10 @@ export const STRINGS = {
     webSwReached: (a = {}) => `पहुँच गए`,
   },
   ta: {
+    opsLateStart: (a = {}) => `பயணம் தொடங்கியது உறுதியாகவில்லை · திட்டமிட்ட நேரம் கடந்து ${a.n} நிமிடம்`,
+    foPassOff: (a = {}) => `பயண அலுவலகம் இந்த இணைப்பை நிறுத்தியுள்ளது.`,
+    foPassEnded: (a = {}) => `இந்த இணைப்பு முடிந்துவிட்டது.`,
+    foPinStarted: (a = {}) => `ஓட்டுநர் பின் சரிபார்க்கப்பட்ட நேரம் ${a.time}`,
     privacy: (a = {}) => `பிரைவசி`,
     copy: (a = {}) => `காப்பி`,
     codeNotOpen: (a = {}) => `அந்த பயண கோட் திறந்து இல்லை. மறுபடி அனுப்பச் சொல்லுங்க.`,
@@ -1354,6 +1370,10 @@ export const STRINGS = {
     webSwReached: (a = {}) => `அடைந்தது`,
   },
   kn: {
+    opsLateStart: (a = {}) => `ಪ್ರಯಾಣ ಆರಂಭದ ದೃಢೀಕರಣ ಬಂದಿಲ್ಲ · ನಿಗದಿತ ಸಮಯ ಮೀರಿ ${a.n} ನಿಮಿಷ`,
+    foPassOff: (a = {}) => `ಟ್ರಾವೆಲ್ ಆಫೀಸ್ ಈ ಲಿಂಕ್ ಅನ್ನು ಆಫ್ ಮಾಡಿದೆ.`,
+    foPassEnded: (a = {}) => `ಈ ಲಿಂಕ್ ಮುಗಿದಿದೆ.`,
+    foPinStarted: (a = {}) => `ಚಾಲಕರ ಪಿನ್ ಪರಿಶೀಲಿಸಿದ ಸಮಯ ${a.time}`,
     privacy: (a = {}) => `ಪ್ರೈವಸಿ`,
     copy: (a = {}) => `ಕಾಪಿ`,
     codeNotOpen: (a = {}) => `ಆ ಪ್ರಯಾಣ ಕೋಡ್ ತೆರೆದಿಲ್ಲ. ಮತ್ತೆ ಕಳಿಸೋಕೆ ಹೇಳಿ.`,
