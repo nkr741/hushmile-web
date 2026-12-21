@@ -1593,6 +1593,10 @@ export async function load(code, fetcher = globalThis.fetch, now = Date.now(), l
     if (Object.keys(weak).length) state = viewState({ trip, spot, dead, now, closedTrip, weak });
   }
   state.map = mapData(trip, spot);
+  // Only a live, authenticated Travel Desk spot can invite a response.
+  if (key && trustedPubFor(code) && spot?.verifyWitness === true && !closedTrip && !spot.revoked && !spot.arrived && !spot.end) {
+    state.verifyWitness = true;
+  }
   // Something sealed with this journey's link but not signed by the
   // traveller's phone was dropped: say so, quietly.
   if (notFromPhoneCount(code) > 0) state.notFromPhone = t.webNotFromPhone({ name: (trip && trip.name) || "" });
@@ -1647,4 +1651,32 @@ export function oneAtATime(run) {
 
 export function staleMarker(data, now = Date.now()) {
   return data.last?.at != null && now - data.last.at >= staleAfter(data.every);
+}
+
+// A viewer can corroborate a stop, never authenticate the driver or order a
+// hold. The ephemeral key identifies replies in this page only.
+let witnessPair;
+export async function sendFuelObservation(code, link, yes, fetcher = globalThis.fetch, now = Date.now()) {
+  if (!code || link?.length !== 16 || typeof yes !== "boolean") return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const topic = (await topicFor(code, "verify-witness", link)).slice(1);
+    const box = await sealFor(code, "verify-witness", JSON.stringify({ yes, at: now }), link);
+    if (witnessPair?.topic !== topic) witnessPair = { topic, keys: subtle.generateKey("Ed25519", false, ["sign", "verify"]) };
+    const { privateKey, publicKey } = await witnessPair.keys;
+    const pub = toB64url(new Uint8Array(await subtle.exportKey("raw", publicKey)));
+    const body = ["", topic, "witness", now, box].join("\n");
+    const sig = toB64url(new Uint8Array(await subtle.sign("Ed25519", privateKey, enc.encode(body))));
+    const res = await fetcher(`${PRIMARY_RELAY}/v1/verify/witness`, withDeadline({
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit",
+      cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal,
+      body: JSON.stringify({ kind: "witness", topic, at: now, box, pub, sig }),
+    }));
+    return res.status === 200;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
