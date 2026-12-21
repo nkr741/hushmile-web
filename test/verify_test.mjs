@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { proofTarget } from "../verify.js";
 import { route, proofFacts } from "../check.js";
 import { CHECK_STRINGS, CHECK_LANGS } from "../check-i18n.js";
+import { openFor, topicFor, sendFuelObservation } from "../hushmile-viewer.js";
 
 const sig = "A".repeat(86);
 const token = `eyJ2IjoxLCJ0cmlwIjoiYWJjIn0.${sig}`;
@@ -34,4 +35,24 @@ test("a verified trip shows only what the record holds", () => {
   assert.equal(map[t.prKm], "562.4 km by road");
   assert.equal(map[t.prDrop], t.prDropYes);
   assert.equal(map[t.prDriver], undefined);
+});
+
+test("fuel witness is confidential, signed and scoped to a full link", async () => {
+  const key = crypto.getRandomValues(new Uint8Array(16)), code = "ABCD-EFGH";
+  let request;
+  const fetcher = async (url, init) => { request = { url, init }; return { status: 200 }; };
+  assert.equal(await sendFuelObservation(code, null, true, fetcher), false);
+  assert.equal(request, undefined);
+  assert.equal(await sendFuelObservation(code, key, false, fetcher, 1234), true);
+  const { url, init } = request;
+  assert.match(url, /\/v1\/verify\/witness$/);
+  assert.ok(!init.body.includes(code));
+  assert.equal(init.credentials, "omit");
+  const p = JSON.parse(init.body);
+  assert.equal(p.topic, (await topicFor(code, "verify-witness", key)).slice(1));
+  assert.deepEqual(JSON.parse(await openFor(code, "verify-witness", p.box, key)), { yes: false, at: 1234 });
+  const pub = await crypto.subtle.importKey("raw", Buffer.from(p.pub, "base64url"), "Ed25519", true, ["verify"]);
+  const signed = new TextEncoder().encode(["", p.topic, "witness", 1234, p.box].join("\n"));
+  assert.ok(await crypto.subtle.verify("Ed25519", pub, Buffer.from(p.sig, "base64url"), signed));
+  assert.equal(await sendFuelObservation(code, key, true, async () => ({ status: 409 })), false);
 });

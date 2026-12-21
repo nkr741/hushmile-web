@@ -1,4 +1,4 @@
-import { staleMarker } from "./hushmile-viewer.js";
+import { sendFuelObservation, staleMarker } from "./hushmile-viewer.js";
 import { createMap } from "./map-view.js";
 import { mapConfig } from "./map-config.js";
 import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, openDropFile, photoKey, tripCard, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
@@ -75,10 +75,51 @@ function showEnter() {
   $("enter").hidden = false;
   $("status").hidden = true;
   $("office-call").hidden = true;
+  hideWitness();
   paintEnding(null);
 }
 
-function show(state) {
+/** strip: "Can't refresh, showing 4:12 pm" while the last good status stays. */
+let sentAt = 0;
+let witnessBusy = false;
+let generation = 0;
+function hideWitness() {
+  $("verify-fuel").hidden = true;
+  $("verify-fuel").open = false;
+  $("verify-result").textContent = "";
+  witnessBusy = false;
+  sentAt = 0;
+}
+function paintWitness(state, stale) {
+  const panel = $("verify-fuel");
+  panel.hidden = Boolean(stale || !state.verifyWitness || !state.linkKey);
+  if (panel.hidden) return;
+  $("verify-label").textContent = t.vWitness();
+  $("verify-info").textContent = t.vWitnessInfo();
+  $("verify-yes").textContent = t.expYes();
+  $("verify-no").textContent = t.expNo();
+  const done = Date.now() - sentAt < 300000;
+  for (const id of ["verify-yes", "verify-no"]) $(id).disabled = done || witnessBusy;
+  $("verify-result").textContent = done ? t.dialogDone() : "";
+}
+async function observeFuel(yes) {
+  const view = generation, spot = shownState;
+  if (witnessBusy || !spot?.verifyWitness || $("verify-fuel").hidden || Date.now() - sentAt < 300000) return;
+  witnessBusy = true;
+  paintWitness(spot, "");
+  const ok = await sendFuelObservation(current, spot.linkKey, yes);
+  if (view !== generation) return;
+  witnessBusy = false;
+  if (ok) sentAt = Date.now();
+  if (!shownState || $("verify-fuel").hidden) return;
+  paintWitness(shownState, "");
+  if (!ok) $("verify-result").textContent = t.deskErrFailed();
+}
+$("verify-yes").addEventListener("click", () => observeFuel(true));
+$("verify-no").addEventListener("click", () => observeFuel(false));
+
+function show(state, strip = "") {
+  paintWitness(state, strip);
   shownState = state;
   $("enter").hidden = true;
   $("status").hidden = false;
@@ -538,6 +579,7 @@ function showPassStopped() {
   streams = [];
   streamFor = "";
   current = null;
+  hideWitness();
   for (const id of ["map-box", "help", "sos", "trip", "night", "stops", "pass"]) $(id).hidden = true;
   // Not "Waiting": nothing more is coming on this link.
   show({ tone: "quiet", band: t.webBandStopped(), sentence: passLine(lastPass), lastUpdate: null, kmLeft: null, battery: null });
@@ -764,6 +806,8 @@ function startDropOnly(drop) {
   streamFor = "";
   current = null;
   currentKey = null;
+  generation += 1;
+  hideWitness();
   if (drop !== dropKey) startDrop(drop);
   if (location.hash.slice(1) !== `d${drop}`) history.replaceState(null, "", `#d${drop}`);
   $("sentence").textContent = t.webDropOnly();
@@ -792,6 +836,8 @@ function start(input) {
   }
   if (shown !== current) {
     mapView?.reset();
+    generation += 1;
+    hideWitness();
   }
   current = shown;
   currentKey = key;
