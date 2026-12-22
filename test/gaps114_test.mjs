@@ -245,7 +245,7 @@ test("pages: no camera, no inline script, strict CSP; the watch page has the new
 test("privacy: family links, browser alerts, night check-in, sharing check, signatures, statements and imports", () => {
   const page = read("privacy.html");
   for (const id of ["family-link", "browser-alerts", "night-checkin", "pickup-attendance", "sharing-check", "duty-slips", "client-billing", "list-import"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, /<span id="app-version">1\.1\.5, build 143<\/span>/);
+  assert.match(page, /<span id="app-version">1\.1\.5, build 146<\/span>/);
   assert.match(page, /No photo is taken and no camera is used/);
   assert.match(page, /service worker only when a family turns on browser alerts/);
   assert.match(page, /Families never sign in/);

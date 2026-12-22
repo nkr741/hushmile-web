@@ -69,6 +69,7 @@ async function refresh(confirm=false) {
   const lang = setLanguage(select.value), words = labels[lang], t = STRINGS[lang];
   document.documentElement.lang = lang;
   set("notice",words[12]);
+  set("privacy",t.privacy());
   set("refresh",words[0]);
   set("confirm",words[5]);
   el("refresh").hidden = false;

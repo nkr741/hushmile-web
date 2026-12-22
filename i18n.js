@@ -3,7 +3,7 @@ export const LANGUAGE_INFO = {"en": {"label": "English", "upperAmPm": false}, "t
 export const STRINGS = {
   en: {
     vWitness: (a = {}) => `Did you stop for fuel here?`,
-    vWitnessInfo: (a = {}) => `Optional. Your answer and time go to the travel office.`,
+    vWitnessInfo: (a = {}) => `Optional. If you reply, your office receives your signed answer and its time. You can skip this and keep watching.`,
     dialogDone: (a = {}) => `Done`,
     deskErrFailed: (a = {}) => `That did not work. Try again.`,
     expYes: (a = {}) => `Yes`,
@@ -351,7 +351,7 @@ export const STRINGS = {
   },
   te: {
     vWitness: (a = {}) => `ఇక్కడ ఇంధనం నింపారా?`,
-    vWitnessInfo: (a = {}) => `ఐచ్ఛికం. జవాబు, సమయం కార్యాలయానికి వెళ్తాయి.`,
+    vWitnessInfo: (a = {}) => `జవాబు ఐచ్ఛికం. పంపితే డిజిటల్ సంతకంతో మీ జవాబు, సమయం కార్యాలయానికి వెళ్తాయి. జవాబు ఇవ్వకుండానే ప్రయాణాన్ని చూడవచ్చు.`,
     dialogDone: (a = {}) => `సరే`,
     deskErrFailed: (a = {}) => `కుదరలేదు. మళ్లీ ప్రయత్నించండి.`,
     expYes: (a = {}) => `అవును`,
@@ -699,7 +699,7 @@ export const STRINGS = {
   },
   hi: {
     vWitness: (a = {}) => `क्या यहाँ ईंधन लिया?`,
-    vWitnessInfo: (a = {}) => `वैकल्पिक। जवाब और समय दफ़्तर को भेजे जाएँगे।`,
+    vWitnessInfo: (a = {}) => `जवाब देना आपकी मर्ज़ी है। भेजने पर डिजिटल हस्ताक्षर सहित जवाब और समय दफ़्तर को मिलते हैं। बिना जवाब दिए भी यात्रा देख सकते हैं।`,
     dialogDone: (a = {}) => `ठीक है`,
     deskErrFailed: (a = {}) => `यह नहीं हो पाया। फिर कोशिश करें।`,
     expYes: (a = {}) => `हाँ`,
@@ -1047,7 +1047,7 @@ export const STRINGS = {
   },
   ta: {
     vWitness: (a = {}) => `இங்கு எரிபொருள் நிரப்பினீர்களா?`,
-    vWitnessInfo: (a = {}) => `விருப்பம். பதிலும் நேரமும் அலுவலகத்திற்கு அனுப்பப்படும்.`,
+    vWitnessInfo: (a = {}) => `பதில் விருப்பம். அனுப்பினால் டிஜிட்டல் கையொப்பமிட்ட பதிலும் நேரமும் அலுவலகத்துக்குச் செல்லும். பதில் அளிக்காமலும் பயணத்தைப் பார்க்கலாம்.`,
     dialogDone: (a = {}) => `சரி`,
     deskErrFailed: (a = {}) => `அது வேலை செய்யலை. மறுபடி முயற்சி பண்ணுங்க.`,
     expYes: (a = {}) => `ஆம்`,
@@ -1395,7 +1395,7 @@ export const STRINGS = {
   },
   kn: {
     vWitness: (a = {}) => `ಇಲ್ಲಿ ಇಂಧನ ತುಂಬಿದಿರಾ?`,
-    vWitnessInfo: (a = {}) => `ಐಚ್ಛಿಕ. ಉತ್ತರ ಮತ್ತು ಸಮಯ ಕಚೇರಿಗೆ ಹೋಗುತ್ತದೆ.`,
+    vWitnessInfo: (a = {}) => `ಉತ್ತರ ಐಚ್ಛಿಕ. ಕಳುಹಿಸಿದರೆ ಡಿಜಿಟಲ್ ಸಹಿ ಇರುವ ಉತ್ತರ ಮತ್ತು ಸಮಯ ಕಚೇರಿಗೆ ಹೋಗುತ್ತದೆ. ಉತ್ತರಿಸದೆಯೂ ಪ್ರಯಾಣ ನೋಡಬಹುದು.`,
     dialogDone: (a = {}) => `ಸರಿ`,
     deskErrFailed: (a = {}) => `ಅದು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.`,
     expYes: (a = {}) => `ಹೌದು`,
