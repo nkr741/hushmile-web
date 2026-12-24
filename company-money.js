@@ -129,7 +129,11 @@ const hour = (h) => `${String(Number(h || 0)).padStart(2, "0")}:00`;
 export function istMs(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value || ""));
   if (!m) return NaN;
-  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - IST_MS;
+  // Date.UTC normalizes impossible calendar dates and clock values. Reject
+  // those rather than silently requesting a trip on a different day or time.
+  const wall = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  if (wall.toISOString().slice(0, 16) !== m[0]) return NaN;
+  return wall.getTime() - IST_MS;
 }
 
 // ---- Views (strings only; the page draws them) -------------------------------------
