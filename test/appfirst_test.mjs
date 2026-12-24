@@ -85,3 +85,30 @@ test("the privacy page explains the Google Play hand-over in every language", ()
   assert.equal((page.match(/data-appfirst/g) || []).length, 5);
   assert.match(page, /install referrer/);
 });
+
+// Exercise the complete handoff, not just its payload validator.
+test("malformed journeys cannot enter the Android intent or Play referrer", () => {
+  for (const candidate of [
+    "AB23-CD45?referrer=other",
+    "AB23-CD45#Intent;package=other;end",
+    "AB23-CD45.AAAA&referrer=other",
+    "AB23-CD45.%2F%2Fevil.example",
+    `AB23-CD45.${"a".repeat(41)}`,
+  ]) {
+    assert.equal(appPayload(candidate), null, candidate);
+    assert.equal(openAppLink(candidate), PLAY_URL, candidate);
+    assert.equal(playLink(candidate), PLAY_URL, candidate);
+  }
+});
+
+test("a valid journey round-trips through both app and install handoffs", () => {
+  const intent = openAppLink(`#${HASH}`);
+  const [destination, options] = intent.split("#Intent;");
+  assert.equal(new URL(destination).searchParams.get("l"), HASH);
+  const fallback = options.split(";").find((part) => part.startsWith("S.browser_fallback_url="));
+  assert.ok(fallback);
+  const url = new URL(decodeURIComponent(fallback.slice("S.browser_fallback_url=".length)));
+  assert.equal(url.origin, "https://play.google.com");
+  assert.equal(url.searchParams.get("id"), APP_PACKAGE);
+  assert.deepEqual(url.searchParams.getAll("referrer"), [`hm=${HASH}`]);
+});
