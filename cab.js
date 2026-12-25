@@ -13,6 +13,7 @@
 // for the tests (test/cab_test.mjs).
 import { CAB_LANGS, CAB_STRINGS } from "./cab-i18n.js";
 import { retryWhenOffline, withDeadline } from "./net1214.js";
+import { clockText, dayOfMs } from "./when114.js";
 
 export const API = "https://api.hushmile.com/v1";
 export const POLL_MS = 30000;
@@ -155,9 +156,8 @@ if (typeof document !== "undefined") {
   let t = CAB_STRINGS[lang];
   let timer = null;
   const out = $("out");
-  const loc = () => (lang === "en" ? "en-IN" : `${lang}-IN`);
-  const clock = (ms) => (ms ? new Date(ms).toLocaleTimeString(loc(), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "");
-  const dayOf = (ms) => new Date(ms).toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const clock = (ms) => (ms ? clockText(ms, lang) : "");
+  const dayOf = (ms) => (ms ? dayOfMs(ms, lang) : "");
   const card = (v) => el("section", { class: `card ${v.tone}`, role: v.tone === "bad" ? "alert" : "status" }, el("h2", {}, v.title), el("p", {}, v.body));
   const say = (text, tone = "quiet") => { out.replaceChildren(card({ tone, title: t.title, body: text })); };
   const stop = () => { if (timer) { clearTimeout(timer); timer = null; } };
@@ -195,7 +195,7 @@ if (typeof document !== "undefined") {
     if (res.status !== 200) {
       // A passing network gap keeps the last good view and tries again.
       if (!first && res.status === 0) { timer = setTimeout(() => alertPage(r, false), POLL_MS); return; }
-      say(failText(t, res.status), res.status === 410 ? "warn" : "bad");
+      say(failText(t, res.status), "warn");
       retryWhenOffline(res.status, out.firstChild, () => alertPage(r, true));
       return;
     }
@@ -326,7 +326,7 @@ if (typeof document !== "undefined") {
     say(t.loading);
     const res = await post("/cab/confirm/view", { key: r.key });
     if (res.status !== 200) {
-      say(failText(t, res.status), res.status === 410 ? "warn" : "bad");
+      say(failText(t, res.status), "warn");
       retryWhenOffline(res.status, out.firstChild, () => confirmPage(r));
       return;
     }
@@ -362,7 +362,7 @@ if (typeof document !== "undefined") {
     stop();
     $("title").textContent = t.title;
     const r = route(location.hash);
-    if (!r) return say(t.badLink, "bad");
+    if (!r) return say(t.badLink, "warn");
     if (r.kind === "alert") return alertPage(r);
     return confirmPage(r);
   }

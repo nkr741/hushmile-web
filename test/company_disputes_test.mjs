@@ -110,7 +110,7 @@ test("budgets: spent of the amount, near and over", () => {
   assert.equal(b.state, en.b_near);
   assert.equal(b.tone, "warn");
   assert.equal(budgetView(en, { costCentre: "", amount: 1, spent: 2, pct: 200, state: "over" }).name, en.wholeCompany);
-  assert.equal(budgetView(en, { costCentre: "", amount: 1, spent: 2, pct: 200, state: "over" }).tone, "bad");
+  assert.equal(budgetView(en, { costCentre: "", amount: 1, spent: 2, pct: 200, state: "over" }).tone, "warn");
 });
 
 test("refusals in plain words", () => {

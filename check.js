@@ -251,7 +251,7 @@ if (typeof document !== "undefined") {
     const body = { id: r.id };
     if (amount != null) body.amount = amount;
     const res = await post("/invoice/verify", body);
-    if (res.status !== 200) return say(failText(res), "bad");
+    if (res.status !== 200) return say(failText(res), "warn");
     const v = res.body;
     document.title = t.invTitle;
     const parts = [card(invoiceView(t, v))];
@@ -278,7 +278,7 @@ if (typeof document !== "undefined") {
   async function slip(r) {
     say(t.loading);
     const res = await post("/slip/verify", { id: r.id });
-    if (res.status !== 200) return say(failText(res), "bad");
+    if (res.status !== 200) return say(failText(res), "warn");
     const v = res.body;
     document.title = t.slTitle;
     const parts = [card(slipView(t, v))];
@@ -365,7 +365,7 @@ if (typeof document !== "undefined") {
   async function cab(r) {
     say(t.loading);
     const res = await post("/cab/check", { sticker: r.sticker, keys: readKeys(localStorage), family: readFamilyKeys(localStorage) });
-    if (res.status !== 200) return say(failText(res), "bad");
+    if (res.status !== 200) return say(failText(res), "warn");
     const v = res.body;
     document.title = t.cabTitle;
     const paint = (verdict, m) => {
@@ -398,9 +398,9 @@ if (typeof document !== "undefined") {
     if (pax) body.pax = pax.id;
     const res = await post("/tour/checkin", body);
     if (res.status === 410) return say(t.kOver, "warn");
-    if (res.status === 401) return say(t.kBad, "bad");
+    if (res.status === 401) return say(t.kBad, "warn");
     if (res.status === 404) return say(t.kNotOnList, "warn");
-    if (res.status !== 200) return say(failText(res), "bad");
+    if (res.status !== 200) return say(failText(res), "warn");
     const v = res.body;
     document.title = t.kTitle;
     const parts = [];
@@ -415,7 +415,7 @@ if (typeof document !== "undefined") {
   async function quote(r) {
     say(t.loading);
     const res = await post("/quote/read", { key: r.key });
-    if (res.status !== 200) return say(failText(res), "bad");
+    if (res.status !== 200) return say(failText(res), "warn");
     const v = res.body;
     document.title = `${t.qTitle} ${v.number || ""}`;
     const parts = [el("section", { class: "card quiet" }, el("h2", {}, `${v.agency || ""} · ${t.qTitle} ${v.number || ""}`), el("p", {}, t.qFor({ name: v.customer || "" })), el("p", {}, t.qFrom({ from: v.from || "", to: v.to || "" })), el("p", {}, t.qDays({ days: v.days || 1, pax: v.pax || 0 })), el("p", { class: "small" }, t.qVersion({ v: v.version || 1 })))];
@@ -447,7 +447,7 @@ if (typeof document !== "undefined") {
     say(t.loading);
     const device = deviceId();
     const res = await post("/rate/read", { key: r.key, device });
-    if (res.status !== 200) return say(failText(res), "bad");
+    if (res.status !== 200) return say(failText(res), "warn");
     const v = res.body;
     document.title = t.rTitle;
     if (v.state === "not_yet") return say(t.rNotYet, "quiet");
@@ -497,7 +497,7 @@ if (typeof document !== "undefined") {
     // passenger stands next to a cab, so say plainly not to get in.
     if (location.hash === "#badcab") return out.replaceChildren(card({ tone: "bad", title: t.cabUnknown, body: t.cabUnknownBody, alarm: true }));
     const r = route(location.hash);
-    if (!r) return say(t.badLink, "bad");
+    if (!r) return say(t.badLink, "warn");
     if (r.kind === "invoice") return invoice(r);
     if (r.kind === "cab") return cab(r);
     if (r.kind === "checkin") return checkin(r);
