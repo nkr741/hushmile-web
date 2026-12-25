@@ -16,7 +16,7 @@ let tone = "";
 
 function saved() { try { return localStorage.getItem("hushmile-lang"); } catch { return null; } }
 
-function say(key, kind = "bad") { message = key; tone = kind; paint(); }
+function say(key, kind = "warn") { message = key; tone = kind; paint(); }
 
 function paint() {
   document.documentElement.lang = language();

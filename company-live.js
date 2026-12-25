@@ -14,6 +14,7 @@
 import { CL_LANGS, CL_STRINGS } from "./company-live-i18n.js";
 import { plateText } from "./plate.js";
 import { withDeadline } from "./net1214.js";
+import { clockText } from "./when114.js";
 
 export const API = "https://api.hushmile.com/v1";
 export const SESSION_STORE = "hushmile-company-session";
@@ -60,9 +61,9 @@ export function pickLang(saved, prefs) {
 }
 
 const locale = (lang) => (lang === "en" ? "en-IN" : `${lang}-IN`);
-/** "3:42 pm" in India time. */
+/** "3:42 pm" in India time, with the day-period word in te, ta and kn. */
 export function clock(ms, lang) {
-  return new Date(ms).toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).replace(/\b(AM|PM)\b/g, (x) => x.toLowerCase());
+  return clockText(ms, lang);
 }
 
 /** How long ago the cab was last heard from. */
@@ -268,7 +269,7 @@ if (typeof document !== "undefined") {
     if (id !== runId) { const now = route(location.hash) || store.get(); return now && seesDesk(now) && !$("desk").hidden ? read(now, runId) : undefined; }
     if (ended(res)) return;
     if (res.status !== 200) {
-      say($("status"), failText(t, res), "bad");
+      say($("status"), failText(t, res), "warn");
       if (res.status === 403 || res.status === 404 || res.status === 410) return; // no use reading again
     } else {
       $("status").replaceChildren();
@@ -293,7 +294,7 @@ if (typeof document !== "undefined") {
     const code = el("input", { id: "si-code", name: "code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6" });
     const codePart = el("div", { class: "ask", hidden: "" }, el("label", { for: "si-code" }, t.code), code, el("button", { type: "button", onclick: verify }, t.verify));
     const accounts = el("div");
-    const bad = (text) => { msg.className = "small bad"; msg.textContent = text; };
+    const bad = (text) => { msg.className = "small warn"; msg.textContent = text; };
     async function send(e) {
       e.preventDefault();
       const res = await post("/client/company/signin", { email: email.value.trim(), lang });
@@ -350,7 +351,7 @@ if (typeof document !== "undefined") {
     if (!r) return signIn();
     $("signin").hidden = true;
     whoBar(r);
-    if (!seesDesk(r)) { $("desk").hidden = true; return say($("status"), t.nothingForRole, "bad"); }
+    if (!seesDesk(r)) { $("desk").hidden = true; return say($("status"), t.nothingForRole, "warn"); }
     $("desk").hidden = false;
     $("ring-box").replaceChildren(...ringButton());
     say($("trips"), t.loading);

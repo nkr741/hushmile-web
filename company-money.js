@@ -15,6 +15,7 @@
 // The pure rules below are exported for the tests (test/company_money_test.mjs).
 import { CM_LANGS, CM_STRINGS } from "./company-money-i18n.js";
 import { FILE_MS, busyWhile, retryWhenOffline, withDeadline } from "./net1214.js";
+import { clockText, dayText, monthText, whenText } from "./when114.js";
 
 export const API = "https://api.hushmile.com/v1";
 const IST_MS = 330 * 60 * 1000;
@@ -111,18 +112,16 @@ export function monthShift(month, d) {
   const t = new Date(Date.UTC(y, m - 1 + d, 1));
   return t.toISOString().slice(0, 7);
 }
-const locale = (lang) => (lang === "en" ? "en-IN" : `${lang}-IN`);
 export function monthLabel(month, lang) {
-  const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(locale(lang), { month: "long", year: "numeric", timeZone: "UTC" });
+  return monthText(month, lang);
 }
 export function dayLabel(day, lang) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) return String(day || "");
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString(locale(lang), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return dayText(day, lang);
 }
 export function whenLabel(ms, lang) {
-  return new Date(ms).toLocaleString(locale(lang), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  return whenText(ms, lang);
 }
+export { clockText };
 const hour = (h) => `${String(Number(h || 0)).padStart(2, "0")}:00`;
 
 /** A date-time field ("2027-01-21T09:30") as India time, in ms; NaN if not one. */
@@ -219,8 +218,8 @@ export function carbonView(t, c) {
 }
 
 // The alert first (80% used, used up, ended), else the agency's own PO state (ok | low | over | expired).
-const PO_ALERTS = { used80: ["PoWarn", "warn"], used_up: ["PoExceeded", "bad"], ended: ["PoExpired", "bad"] };
-const PO_STATES = { ok: ["poOk", "good"], low: ["PoWarn", "warn"], over: ["PoExceeded", "bad"], expired: ["PoExpired", "quiet"] };
+const PO_ALERTS = { used80: ["PoWarn", "warn"], used_up: ["PoExceeded", "warn"], ended: ["PoExpired", "warn"] };
+const PO_STATES = { ok: ["poOk", "good"], low: ["PoWarn", "warn"], over: ["PoExceeded", "warn"], expired: ["PoExpired", "quiet"] };
 
 /** One purchase order: state, used against the amount, what is left or over. */
 export function poView(t, p, lang = "en") {
@@ -238,7 +237,7 @@ export function poView(t, p, lang = "en") {
   };
 }
 
-const REQ_STATES = { pending: ["StPending", "warn"], approved: ["StApproved", "good"], declined: ["StDeclined", "bad"], expired: ["StExpired", "quiet"], cancelled: ["StCancelled", "quiet"], booked: ["StBooked", "good"] };
+const REQ_STATES = { pending: ["StPending", "warn"], approved: ["StApproved", "good"], declined: ["StDeclined", "warn"], expired: ["StExpired", "quiet"], cancelled: ["StCancelled", "quiet"], booked: ["StBooked", "good"] };
 
 /** One trip request as the company sees it (no names: the server leaves them out). */
 export function requestView(t, r, lang = "en") {
@@ -377,7 +376,7 @@ if (typeof document !== "undefined") {
     say(box, t.loading);
     const res = await post("/client/company/po", authOf(r));
     if (ended(res)) return;
-    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => pos(r)); return; }
+    if (res.status !== 200) { say(box, failText(t, res), "warn"); retryWhenOffline(res.status, box.firstChild, () => pos(r)); return; }
     const list = res.body.pos || [];
     if (!list.length) return say(box, t.poNone);
     const parts = [];
@@ -395,7 +394,7 @@ if (typeof document !== "undefined") {
     const asked = month;
     const res = await post("/client/company/bill", { ...authOf(r), month });
     if (asked !== month || ended(res)) return;
-    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => bill(r)); return; }
+    if (res.status !== 200) { say(box, failText(t, res), "warn"); retryWhenOffline(res.status, box.firstChild, () => bill(r)); return; }
     const v = billView(t, res.body, lang);
     const note = el("p", { class: "small bad", role: "status" });
     if (v.empty) return say(box, t.NoTrips);
@@ -418,7 +417,7 @@ if (typeof document !== "undefined") {
     const asked = month;
     const res = await post("/client/company/carbon", { ...authOf(r), month });
     if (asked !== month || ended(res)) return;
-    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => carbon(r)); return; }
+    if (res.status !== 200) { say(box, failText(t, res), "warn"); retryWhenOffline(res.status, box.firstChild, () => carbon(r)); return; }
     if (!Number(res.body.trips || 0)) return say(box, t.NoTrips);
     const v = carbonView(t, res.body);
     const note = el("p", { class: "small bad", role: "status" });
@@ -441,7 +440,7 @@ if (typeof document !== "undefined") {
   async function requests(r, box) {
     const res = await post("/client/company/requests", authOf(r));
     if (ended(res)) return;
-    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => requests(r, box)); return; }
+    if (res.status !== 200) { say(box, failText(t, res), "warn"); retryWhenOffline(res.status, box.firstChild, () => requests(r, box)); return; }
     const list = res.body.requests || [];
     if (!list.length) return say(box, t.ReqNone);
     box.replaceChildren(...list.map((q) => {
@@ -460,7 +459,7 @@ if (typeof document !== "undefined") {
       return busyWhile(e.submitter || form.querySelector("[type=submit]"), async () => {
       const f = Object.fromEntries(new FormData(form).entries());
       const body = askBody(authOf(r), f);
-      if (!body) { note.className = "small bad"; note.textContent = t.BadRequest; return; }
+      if (!body) { note.className = "small warn"; note.textContent = t.BadRequest; return; }
       const res = await post("/client/company/request", body);
       if (ended(res)) return;
       if (res.status === 200) {
@@ -469,7 +468,7 @@ if (typeof document !== "undefined") {
         for (const k of ["from", "to", "when", "reason"]) form.elements[k].value = "";
         return requests(r, list);
       }
-      note.className = "small bad"; note.textContent = askError(t, res);
+      note.className = "small warn"; note.textContent = askError(t, res);
       });
     } },
       ...field("empCode", t.empCode, { autocomplete: "off", maxlength: "40", required: "" }),
@@ -502,7 +501,7 @@ if (typeof document !== "undefined") {
     const code = el("input", { id: "si-code", name: "code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6" });
     const codePart = el("div", { class: "ask", hidden: "" }, el("label", { for: "si-code" }, t.code), code, el("button", { type: "button", onclick: verify }, t.verify));
     const accounts = el("div");
-    const bad = (text) => { msg.className = "small bad"; msg.textContent = text; };
+    const bad = (text) => { msg.className = "small warn"; msg.textContent = text; };
     async function send(e) {
       e.preventDefault();
       const res = await post("/client/company/signin", { email: email.value.trim(), lang });
@@ -540,7 +539,7 @@ if (typeof document !== "undefined") {
     if (!r) return signIn();
     whoBar(r);
     const show = sectionsFor(r);
-    if (!show.length) { $("month").replaceChildren(); return say(out, t.nothingForRole, "bad"); }
+    if (!show.length) { $("month").replaceChildren(); return say(out, t.nothingForRole, "warn"); }
     const sec = (id, title, sub) => { const body = el("div", { id: `${id}-body` }); sections[id] = body; return el("section", { id, class: "panel" }, el("h2", {}, title), sub ? el("p", { class: "small" }, sub) : null, body); };
     const parts = { pos: [t.Pos, t.PosSub, pos], bill: [t.Bill, t.BillSub, bill], carbon: [t.Carbon, t.CarbonSub, carbon], ask: [t.askTitle, "", ask] };
     out.replaceChildren(...show.map((id) => sec(id, parts[id][0], parts[id][1])));

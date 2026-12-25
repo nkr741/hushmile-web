@@ -95,7 +95,7 @@ test("money, numbers, months and the trip time", () => {
   assert.equal(monthOf(Date.UTC(2026, 11, 31, 19, 0)), "2027-01"); // 00:30 on 1 Jan in India
   assert.equal(monthShift("2027-01", -1), "2026-12");
   assert.equal(monthShift("2026-12", 1), "2027-01");
-  assert.match(monthLabel("2027-01", "en"), /January 2027/);
+  assert.equal(monthLabel("2027-01", "en").replace(/\u00A0/g, " "), "Jan 2027");
   assert.equal(istMs("2027-01-21T09:30"), Date.UTC(2027, 0, 21, 4, 0));
   assert.ok(Number.isNaN(istMs("21/01/2027 9:30")));
 });
@@ -183,7 +183,7 @@ test("purchase orders (the agency's own POs): used against the amount, left or o
   const over = poView(en, { ...p, used: 105000, left: -5000, pct: 105, state: "over", alert: "used_up" });
   assert.equal(over.left, "₹5,000 over the PO");
   assert.equal(over.state, "Used up");
-  assert.equal(over.tone, "bad");
+  assert.equal(over.tone, "warn");
   assert.equal(poView(en, { ...p, state: "expired", alert: "ended" }).state, "Ended");
   const fine = poView(en, { ...p, pct: 20, alert: "" });
   assert.deepEqual([fine.state, fine.tone, fine.alert], ["In use", "good", false]);
@@ -194,9 +194,9 @@ test("purchase orders (the agency's own POs): used against the amount, left or o
 test("trip requests: state, reason, decline reason; no names to show", () => {
   const v = requestView(en, { state: "declined", from: "Office", to: "Airport", departBy: Date.UTC(2027, 0, 21, 4, 0), reason: "Client visit", declineReason: "Use the shuttle" }, "en");
   assert.equal(v.state, "Declined");
-  assert.equal(v.tone, "bad");
+  assert.equal(v.tone, "warn");
   assert.equal(v.decline, "Reason: Use the shuttle");
-  assert.match(v.head, /21 Jan.*9:30.*Office → Airport/i);
+  assert.match(v.head.replace(/\u00A0/g, " "), /21 Jan 2027, 9:30 am · Office → Airport/);
   assert.equal(requestView(en, { state: "pending", declineReason: "x" }).decline, "");
   assert.equal(requestView(en, { state: "booked" }).tone, "good");
 });

@@ -16,6 +16,7 @@
 // The pure rules below are exported for the tests (test/company_disputes_test.mjs).
 import { CD_LANGS, CD_STRINGS } from "./company-disputes-i18n.js";
 import { busyWhile, retryWhenOffline, withDeadline } from "./net1214.js";
+import { dayText, monthText } from "./when114.js";
 
 export const API = "https://api.hushmile.com/v1";
 
@@ -65,14 +66,11 @@ export function rupees(v) {
   return x < 0 ? "−" + s : s;
 }
 
-const locale = (lang) => (lang === "en" ? "en-IN" : `${lang}-IN`);
 export function monthLabel(month, lang) {
-  const [y, m] = String(month).split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(locale(lang), { month: "long", year: "numeric", timeZone: "UTC" });
+  return monthText(month, lang);
 }
 export function dayLabel(day, lang) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) return String(day || "");
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString(locale(lang), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return dayText(day, lang);
 }
 
 export const KINDS = ["km", "waiting", "no_show", "tolls", "other"];
@@ -127,7 +125,7 @@ export function disputeView(t, d, money, lang = "en") {
   };
 }
 
-const BUDGET_TONES = { ok: "good", near: "warn", over: "bad" };
+const BUDGET_TONES = { ok: "good", near: "warn", over: "warn" };
 
 /** One budget in words. */
 /** The travel agency's person for trip questions ({name, phone, email} from the server), or null. */
@@ -250,11 +248,11 @@ if (typeof document !== "undefined") {
       e.preventDefault();
       return busyWhile(e.submitter || form.querySelector("[type=submit]"), async () => {
         const body = disputeBody(authOf(r), line.ref, Object.fromEntries(new FormData(form).entries()));
-        if (!body) { note.className = "small bad"; note.textContent = t.badDispute; return; }
+        if (!body) { note.className = "small warn"; note.textContent = t.badDispute; return; }
         const res = await post("/client/company/dispute", body);
         if (ended(res)) return;
         if (res.status === 200) { note.className = "small good"; note.textContent = t.sent; return setTimeout(() => load(r), 800); }
-        note.className = "small bad"; note.textContent = failText(t, { ...res, asked: "dispute" });
+        note.className = "small warn"; note.textContent = failText(t, { ...res, asked: "dispute" });
       });
     } },
       el("label", { for: `${id}-kind` }, t.kindLabel), kind,
@@ -331,7 +329,7 @@ if (typeof document !== "undefined") {
     say(box, t.loading);
     const res = await post("/client/company/disputes", authOf(r));
     if (ended(res)) return;
-    if (res.status !== 200) { say(box, failText(t, res), "bad"); retryWhenOffline(res.status, box.firstChild, () => load(r)); return; }
+    if (res.status !== 200) { say(box, failText(t, res), "warn"); retryWhenOffline(res.status, box.firstChild, () => load(r)); return; }
     const b = res.body;
     box.replaceChildren(...[
       el("p", { class: "small" }, t.lead),
@@ -351,7 +349,7 @@ if (typeof document !== "undefined") {
     const code = el("input", { id: "si-code", name: "code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6" });
     const codePart = el("div", { class: "ask", hidden: "" }, el("label", { for: "si-code" }, t.code), code, el("button", { type: "button", onclick: verify }, t.verify));
     const accounts = el("div");
-    const bad = (text) => { msg.className = "small bad"; msg.textContent = text; };
+    const bad = (text) => { msg.className = "small warn"; msg.textContent = text; };
     async function send(e) {
       e.preventDefault();
       const res = await post("/client/company/signin", { email: email.value.trim(), lang });
@@ -388,7 +386,7 @@ if (typeof document !== "undefined") {
     $("company-page").href = companyPageLink(r);
     if (!r) return signIn();
     whoBar(r);
-    if (!mayUse(r)) return say($("out"), t.nothingForRole, "bad");
+    if (!mayUse(r)) return say($("out"), t.nothingForRole, "warn");
     load(r);
   }
   langPicker();
