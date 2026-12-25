@@ -16,6 +16,7 @@ test("privacy: route points up to 30 days for trip records, thinning explained",
 test("privacy: SMS and email codes, reset, SOS by SMS and the processors", () => {
   assert.match(page, /id="sms-email-codes"/);
   assert.match(page, /id="sos-sms"/);
+  assert.match(page, /Agency staff phone numbers entered for alerts are stored and used only for alert SMS/);
   assert.match(page, /<strong>MSG91<\/strong>/);
   assert.match(page, /<strong>Our email delivery provider<\/strong>/);
   assert.match(page, /Families and travellers never sign in/);
