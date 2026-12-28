@@ -1124,10 +1124,25 @@ export function itineraryRows(spot, now = Date.now()) {
     const place = s.p.trim().slice(0, 60);
     const reached = typeof s.r === "number" && s.r > 0;
     const when = reached ? t.webItinReached({ at: dayAndClock(s.r, now) }) : typeof s.t === "number" && s.t > 0 ? t.webItinPlanned({ at: dayAndClock(s.t, now) }) : "";
-    const day = typeof s.d === "number" && s.d > 0 ? Math.round(s.d) : 0;
+    const day = Number.isSafeInteger(s.d) && s.d >= 1 && s.d <= 3660 ? s.d : 0;
     out.push({ place, when, reached, day });
   }
   return out;
+}
+
+/** Group the shared itinerary by its explicitly assigned day, retaining the
+ * driver's stop order within each day. Legacy unassigned stops stay visible
+ * without inventing a date. This uses only the already shared itinerary. */
+export function itineraryGroups(rows) {
+  const days = new Map();
+  for (const row of rows) {
+    const day = row.day || 0;
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(row);
+  }
+  return [...days.entries()]
+    .sort(([a], [b]) => (a || Infinity) - (b || Infinity))
+    .map(([day, stops]) => ({ day, stops }));
 }
 
 /** Wave 3 (API 1.5.22): the driver's phone may say when the pickup was

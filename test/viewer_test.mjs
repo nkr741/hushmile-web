@@ -335,3 +335,25 @@ test("company trip: pickup confirmed and route changes with a known reason, neve
   }
   lang("en");
 });
+
+
+test("multi-day itinerary groups explicit days up to day 15 and keeps undated stops visible", async () => {
+  const { itineraryRows, itineraryGroups } = await import("../hushmile-viewer.js");
+  const input = { itin: [
+    { p: "Day 15 stop", d: 15 },
+    { p: "First", d: 1 },
+    { p: "Second", d: 1, r: 12345 },
+    { p: "Unassigned" },
+    { p: "Invalid", d: 1.2 },
+    { p: "Day 10 stop", d: 10 },
+    { p: "Invalid bound", d: Infinity },
+  ] };
+  const groups = itineraryGroups(itineraryRows(input));
+  assert.deepEqual(groups.map(g => g.day), [1, 10, 15, 0]);
+  assert.deepEqual(groups[0].stops.map(s => s.place), ["First", "Second"]);
+  assert.equal(groups[0].stops[1].reached, true);
+  assert.deepEqual(groups[3].stops.map(s => s.place), ["Unassigned", "Invalid", "Invalid bound"]);
+  const changed = itineraryGroups(itineraryRows({ itin: [{ p: "Edited", d: 15 }] }));
+  assert.deepEqual(changed.map(g => [g.day, g.stops[0].place]), [[15, "Edited"]]);
+  assert.deepEqual(itineraryGroups([]), []);
+});
