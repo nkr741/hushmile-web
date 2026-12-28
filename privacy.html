@@ -225,17 +225,18 @@
     <tr><td>Verification receipts, pump searches, claims, replies, register comparisons and sealed certificates</td><td>Removed on a cleanup after 30 days from receipt or creation, except while the trip is active. Deleting the booking removes these records. Review actions and individual link history follow the booking. Separate financial records follow their own periods below.</td></tr>
     <tr><td>Bookings and everything recorded on a trip (route points, messages, alerts, expenses, checks, receipts, passenger lists, consent records), short-lived desk records, and family links, browser alert addresses, sharing checks, night check-ins and pickup attendance</td><td>30 days</td></tr>
     <tr><td>Trip records for reports and the money kept with them (payments, advances, settlements, partner payouts, quotes and their versions, monthly summaries), signed duty slips, and driver attendance with its reasons and change history</td><td>400 days</td></tr>
-    <tr><td>The office audit log</td><td>365 days</td></tr>
+    <tr><td>The office audit log and the AI action audit log</td><td>365 days</td></tr>
     <tr><td>Vehicle service history and service bills</td><td>1095 days</td></tr>
-    <tr><td>Document renewal history and daily usage counts (13 months)</td><td>396 days</td></tr>
+    <tr><td>Document renewal history, daily usage counts and weekly reports (13 months)</td><td>396 days</td></tr>
     <tr><td>New sign-in notices, lost and found items, crash reports, driver leave messages and attendance reminders sent</td><td>90 days</td></tr>
     <tr><td>The log of data-removal requests (a hash and the last 4 digits of the number, never the number)</td><td>1095 days</td></tr>
     <tr><td>Family circles not used for a year</td><td>365 days</td></tr>
-    <tr><td>Company data: sign-ins, vehicles, drivers, travellers, branches, documents, settings, rate cards, invoices, checklists, partners and client agreements</td><td>until removed by the company or the company is deleted</td></tr>
+    <tr><td>Company data: sign-ins, vehicles, drivers, travellers, branches, documents, settings, rate cards, invoices, checklists, partners, client agreements, vehicle status history, weekly report settings and confirmed AI actions (kept to prevent duplicate execution)</td><td>until removed by the company or the company is deleted</td></tr>
+    <tr><td>Unconfirmed AI actions</td><td>Removed on a cleanup one day after the confirmation expires</td></tr>
     <tr><td>Sign-in sessions, one-time codes, action keys, import previews (1 hour), client statement links and other records that end when they expire</td><td>until it expires (at most 30 days)</td></tr>
     <tr><td>Caches of public map, weather and help answers, and anonymous signal counts (at most 40 days)</td><td>40 days</td></tr>
     <tr><td>Hushmile&#x27;s own subscription invoices and payments, kept as tax records</td><td>as tax records</td></tr>
-    <tr><td>Plans, settings and Hushmile staff sign-ins; no traveller data</td><td>while in use</td></tr>
+    <tr><td>Plans, settings, SMS tariff history and Hushmile staff sign-ins; no traveller data</td><td>while in use</td></tr>
   </table>
   </div>
   <p id="removal-requests"><strong>Removing a person's details.</strong> When someone asks a travel company to remove them, the office records the request in the app. Their name and phone number are removed at once from that company's bookings, passenger lists, travellers, quotes and messages; trips and money totals stay. Only a one-way hash and the last 4 digits of the number are kept, for 3 years, as proof that the request was handled. The office can also export its consent records as a spreadsheet with phone numbers shortened to the last 4 digits.</p>
