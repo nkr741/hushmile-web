@@ -43,7 +43,7 @@ test("the travel desk is not offered for school buses", () => {
 test("company-trip live facts and fuel fills are disclosed in every language", () => {
   assert.match(page, /<span id="desk-live">/);
   // 1.1.3: the desk (and only the desk) sees an approximate speed again.
-  assert.match(page, /direction and distance driven and its approximate speed/);
+  assert.match(page, /direction and distance driven\. If the driver explicitly enables speed sharing/);
   // 14 Dec 2026 (Naveen): the live page also shows the speed right now.
   assert.match(page, /sees only the speed right now, and only while the vehicle is moving/);
   assert.doesNotMatch(page, /speed, average moving speed|how fast it is going/);
@@ -226,5 +226,17 @@ test("audit: the voice travel buddy's remembered people and the family's live sp
   for (const lang of ["ta", "kn", "te", "hi"]) {
     const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
     assert.match(block, /<p data-voicebuddy>[^<]*WhatsApp/, lang);
+  }
+});
+
+
+test("speed sharing requires affirmative consent in every supported language", () => {
+  assert.match(page, /Speed sharing is off by default/);
+  assert.match(page, /declining does not prevent normal journey tracking or safety check-ins/);
+  assert.match(page, /missing consent record does not count as opt-in/);
+  assert.match(page, /family replays do not include the company's overspeed alerts/);
+  for (const [lang, consent] of Object.entries({ta: /ஒப்புதல்/, kn: /ಒಪ್ಪಿಗೆ/, te: /అంగీకరి/, hi: /सहमति/})) {
+    const block = page.split(`<details lang="${lang}">`)[1].split("</details>")[0];
+    assert.match(block, consent, lang);
   }
 });
