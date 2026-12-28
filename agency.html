@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="./img/logo-64.png" type="image/png">
 <title>Agency invitation · Hushmile</title>
 <style>
 body{margin:0;padding:6vh 6vw;background:#eff7f5;color:#11334a;font:1.1rem/1.55 system-ui}
@@ -12,10 +14,12 @@ main{max-width:32rem;margin:auto;background:white;padding:clamp(1rem,5vw,3rem);b
 h1{font-size:clamp(1.7rem,6vw,2.6rem);line-height:1.15}
 strong{color:#006350}code{display:block;overflow-wrap:anywhere;background:#eff7f5;padding:1rem;user-select:all}
 a{display:inline-block;color:white;background:#006350;padding:.85rem 1.1rem;border-radius:1rem}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{width:40px;height:40px;border-radius:10px}
 </style>
 </head>
 <body><main>
-<strong>Hushmile · Travel Desk</strong>
+<header class="brand"><img class="mark" src="./img/logo-64.png" width="40" height="40" alt=""><strong>Hushmile · Travel Desk</strong></header>
 <h1>Set up your agency</h1>
 <p id="missing">Ask the agency owner for a valid invitation QR. You can also register without a code.</p>
 <section hidden id="invite">
