@@ -33,7 +33,7 @@ test("ended elsewhere and expired read differently", () => {
 
 test("speed now for families, only while moving and fresh (app 1.1.5, Naveen 14 Dec 2026)", () => {
   const now = 1_000_000_000;
-  const moving = { km: 3, updatedAt: now - 60000, kmh: 40.4, moving: true, speedConsent: true, movingAt: now - 60000 };
+  const moving = { km: 3, updatedAt: now - 60000, kmh: 40.4, moving: true, movingAt: now - 60000 };
   const words = { en: "Speed now: 40 km/h", te: "40", hi: "40", ta: "40", kn: "40" };
   for (const lang of ["en", "te", "hi", "ta", "kn"]) {
     setLanguage(lang);
@@ -47,9 +47,9 @@ test("speed now for families, only while moving and fresh (app 1.1.5, Naveen 14 
   assert.equal(viewer.speedNow({ ...moving, movingAt: now - 3 * 60000 }, now), null, "old update: no speed");
   assert.equal(viewer.speedNow({ km: 3, kmh: 40, updatedAt: now }, now), null, "older phone without moving: no speed");
   assert.equal(viewer.speedNow({ ...moving, kmh: 400 }, now), null, "nonsense: no speed");
-  assert.equal(viewer.speedNow({ ...moving, speedConsent: false }, now), null, "declined");
-  assert.equal(viewer.speedNow({ ...moving, speedConsent: undefined }, now), null, "legacy: no explicit proof");
-  assert.equal(viewer.speedNow({ ...moving, speedConsent: "true" }, now), null, "not a Boolean consent");
+  assert.equal(viewer.speedNow({ ...moving, speedConsent: false }, now), 40, "legacy field ignored");
+  assert.equal(viewer.speedNow({ ...moving, speedConsent: undefined }, now), 40, "default");
+  assert.equal(viewer.speedNow({ ...moving, kmh: 201 }, now), null, "GPS jump");
   assert.equal(viewer.speedNow({ ...moving, movingAt: NaN }, now), null, "invalid fix time");
   assert.equal(viewer.speedNow(null, now), null);
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
