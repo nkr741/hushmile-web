@@ -1247,14 +1247,15 @@ const checkinLabel = (said) => (CHECKIN[said] ? t[CHECKIN[said]]() : said);
 
 /**
  * App 1.1.5 (Naveen, 14 Dec 2026): families see the speed now. The point's
- * "kmh" while the vehicle is moving and the reading is under 2 minutes old;
- * null otherwise (an older phone sends no speed).
+ * "kmh" only when the sender explicitly opted in for this journey, the
+ * vehicle is moving and the reading is under 2 minutes old. Legacy points
+ * without explicit consent do not display speed.
  */
 export function speedNow(spot, now) {
-  if (!spot || spot.moving !== true) return null;
+  if (!spot || spot.speedConsent !== true || spot.moving !== true) return null;
   const v = spot.kmh;
   const at = spot.movingAt;
-  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v >= 250 || typeof at !== "number" || now - at > 2 * 60000 || at - now > 60000) return null;
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v >= 250 || typeof at !== "number" || !Number.isFinite(at) || now - at > 2 * 60000 || at - now > 60000) return null;
   return Math.round(v);
 }
 
