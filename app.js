@@ -1,4 +1,4 @@
-import { sendFuelObservation, staleMarker } from "./hushmile-viewer.js";
+import { itineraryGroups, sendFuelObservation, staleMarker } from "./hushmile-viewer.js";
 import { createMap } from "./map-view.js";
 import { mapConfig } from "./map-config.js";
 import { bareCode, clock, DROP_EVERY_MS, dropCard, dropDone, language, openDropFile, photoKey, tripCard, LANGUAGES, linkKeyText, load, mapAgeLine, pickLanguage, readDrop, readInput, setLanguage, t, oneAtATime, WAKE_DELAY_MS, wakeTopics, wakeUrl } from "./hushmile-viewer.js";
@@ -213,15 +213,27 @@ function paintItinerary(rows) {
   if (!box) return;
   box.hidden = !rows.length;
   if (!rows.length) return box.replaceChildren();
-  const list = document.createElement("ol");
-  for (const r of rows) {
-    const li = document.createElement("li");
-    li.className = r.reached ? "done" : "";
-    li.append(Object.assign(document.createElement("span"), { className: "place", textContent: (r.day ? `${t.webItinDay({ n: String(r.day) })} · ` : "") + r.place }));
-    if (r.when) li.append(Object.assign(document.createElement("span"), { className: "when", textContent: r.when }));
-    list.append(li);
-  }
-  box.replaceChildren(Object.assign(document.createElement("div"), { className: "itin-title", textContent: t.webItinTitle() }), list);
+  const groups = itineraryGroups(rows);
+  const sections = groups.map(({ day, stops }) => {
+    const section = document.createElement("section");
+    const list = document.createElement("ol");
+    if (day || groups.length > 1) {
+      const heading = Object.assign(document.createElement("h3"), {
+        className: "itin-day", textContent: day ? t.webItinDay({ n: String(day) }) : t.webItinUnassigned()
+      });
+      section.append(heading);
+    }
+    for (const r of stops) {
+      const li = document.createElement("li");
+      li.className = r.reached ? "done" : "";
+      li.append(Object.assign(document.createElement("span"), { className: "place", textContent: r.place }));
+      if (r.when) li.append(Object.assign(document.createElement("span"), { className: "when", textContent: r.when }));
+      list.append(li);
+    }
+    section.append(list);
+    return section;
+  });
+  box.replaceChildren(Object.assign(document.createElement("div"), { className: "itin-title", textContent: t.webItinTitle() }), ...sections);
 }
 
 /** The trip's timeline (wave 4), oldest first; help rows stand out. */
