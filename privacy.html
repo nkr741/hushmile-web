@@ -28,7 +28,7 @@
 <body>
 <main>
   <header><a href="./"><img class="mark" src="./img/logo-64.png" width="40" height="40" alt="Hushmile home"></a><h1>Hushmile privacy policy</h1></header>
-  <p>Last updated 29 December 2026 (app version <span id="app-version">1.1.5, build 156</span>). Applies to the Hushmile Android app (app.hushmile.journey) and the web viewer at watch.hushmile.com. Older links at nkr741.github.io/hushmile-web open the same pages. This is the privacy policy linked from Google Play.</p>
+  <p>Last updated 29 December 2026 (app version <span id="app-version">1.1.5, build 157</span>). Applies to the Hushmile Android app (app.hushmile.journey) and the web viewer at watch.hushmile.com. Older links at nkr741.github.io/hushmile-web open the same pages. This is the privacy policy linked from Google Play.</p>
 
   <h2>In short</h2>
   <p>Hushmile lets someone share one road trip with the people they choose. A family journey needs no account. A travel company can create a desk account. Hushmile runs its own small server (api.hushmile.com) that relays encrypted updates and passes place search and traffic times to Google. It cannot read journey updates. Those updates are encrypted on the traveller's phone with a key made from the Journey Code and a random link key that travels only in the shared link. Only someone with that code can read them. We cannot read them. We do not sell personal data.</p>
@@ -56,6 +56,11 @@
     <li id="voice-buddy"><strong>Voice travel buddy</strong>: one sentence can start a journey and share it (for example "start the journey to Pune and send the link to Amma"). The app says back what it understood and waits for your yes. Sharing opens WhatsApp or your messages app with the link filled in, and you press Send; Hushmile never sends it for you. If you tick <em>Remember</em>, the name you said, that contact's name and number and whether to use WhatsApp or SMS are kept only on this phone, sealed like the app's other local data (at most 20 people), and are never sent to Hushmile. Settings, Voice lists them, each with <em>Forget</em>.</li>
     <li>Voice never sends an SOS or makes a call by itself. Every voice command is said back and waits for you to say yes or tap Yes; SOS then runs the same countdown with a Cancel button, and "call 112" only opens the dialler with the number filled in.</li>
   </ul>
+
+  <h3 id="business-partner">Business partner and agency demonstrations</h3>
+  <p>The guided demo uses reviewed product answers. Its conversation stays in the open screen and is cleared on reset or exit. The web browser may send speech to its recognition service if you choose voice input. The phone uses your speech settings. Type instead to avoid voice recognition. Keep passwords, codes and personal details out of product questions.</p>
+  <p>When you explicitly approve online matching for one question, Hushmile sends that text and the previous topic to Mistral to select a product explanation. Hushmile does not save the question or give this matcher access to office records. Mistral processes requests under its service terms. The service limits requests by network address. You can always use the topic buttons without online matching.</p>
+  <p>On Android, a selected registration photo is read on the device. Check the proposed plate before saving. The demo cannot create accounts, send invitations or change bookings. Details that you choose to submit to the actual company forms, register import or booking assistant follow the corresponding office rules below.</p>
 
   <h2>Travel desk</h2>
   <p>Families can watch without an account. Drivers can use an invitation or sign in for duty. Travel Desk and Corporate Fleet use separate organisation accounts. Creating that account sends us the company name, an email address and a password. We store the password only as a PBKDF2-HMAC-SHA256 hash with a random salt and 210,000 iterations. We never keep the password itself. The sign-in token is stored only as a SHA-256 hash and expires after 30 days.</p>
