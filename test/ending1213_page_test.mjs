@@ -16,7 +16,7 @@ function fakeDom() {
     const classes = new Set();
     return {
       children: [], listeners: {}, hidden: false, disabled: false, value: "", attrs: {}, style: { setProperty() {} }, _text: "", href: "",
-      classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+      classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (...cs) => cs.forEach((c) => classes.delete(c)) },
       get textContent() { return this._text + this.children.map((c) => c.textContent).join(""); },
       set textContent(v) { this._text = String(v); this.children = []; },
       append(...kids) { this.children.push(...kids); },
@@ -28,7 +28,7 @@ function fakeDom() {
   };
   const byId = Object.fromEntries(ids.map((id) => { const el = make(); el.hidden = hiddenAtStart.has(id); return [id, el]; }));
   byId["get-app"].href = "https://play.google.com/store/apps/details?id=app.hushmile.journey";
-  const document = { documentElement: {}, title: "", hidden: false, getElementById: (id) => byId[id] || null, createElement: () => make(), addEventListener() {}, querySelector: () => null, head: make() };
+  const document = { documentElement: {}, body: make(), title: "", hidden: false, getElementById: (id) => byId[id] || null, createElement: () => make(), addEventListener() {}, querySelector: () => null, head: make() };
   return { document, byId };
 }
 
@@ -53,6 +53,7 @@ function browser({ hash, fetch, nav }) {
 test("start page: footer without an agency, no agency name, no office button; follows the language", async () => {
   const byId = browser({ hash: "", fetch: async () => ({ ok: false, status: 404, json: async () => ({}) }) });
   await import("../app.js?case=start");
+  assert.equal(document.body.classList.contains("settling"), false); // the code form never waits
   assert.equal(byId["sent-by-text"].textContent, "Sent with Hushmile. ");
   assert.equal(byId["get-app"].textContent, "Share your own trips free.");
   assert.equal(byId["get-app"].href, "https://play.google.com/store/apps/details?id=app.hushmile.journey");
@@ -90,7 +91,13 @@ test("arrived journey: green stone with the time, Share copies plain words, offi
   const copied = [];
   const byId = browser({ hash: `#${CODE}.${KEY_TEXT}.f0123456789abcdef0123456789abcdef`, fetch, nav: { clipboard: { writeText: async (t) => copied.push(t) } } });
   await import("../app.js?case=arrived");
+  // The cards wait for each other while the link opens, then all show.
+  assert.equal(document.body.classList.contains("settling"), true);
+  assert.equal(document.body.classList.contains("fam"), true);
   for (let i = 0; i < 50 && (byId.ending.hidden || byId.again.hidden); i++) await new Promise((r) => setTimeout(r, 10));
+  for (let i = 0; i < 50 && document.body.classList.contains("settling"); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(document.body.classList.contains("settling"), false);
+  assert.equal(document.body.classList.contains("fam"), false);
   const time = byId["ms-km"].textContent;
   assert.match(time, /^\d{1,2}:\d{2} (am|pm)$/);
   assert.equal(byId["ms-stone"].hidden, false);
