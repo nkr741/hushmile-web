@@ -42,3 +42,16 @@ export function retryWhenOffline(status, node, again, later = setTimeout) {
   later(() => { if (!node || node.isConnected !== false) again(); }, OFFLINE_RETRY_MS);
   return true;
 }
+
+// A family link reads three things at once (the journey, the trip card and the
+// family pass), and each fills its own card above the map. The page waits for
+// all of them before it shows the cards, but never longer than this.
+export const SETTLE_MS = 1500;
+
+/** Calls [done] once: when every read has ended, well or not, or after [ms]. */
+export function whenSettled(reads, done, ms = SETTLE_MS, later = setTimeout) {
+  let over = false;
+  const once = () => { if (!over) { over = true; done(); } };
+  later(once, ms);
+  return Promise.allSettled(reads).then(once);
+}

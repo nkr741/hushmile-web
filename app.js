@@ -8,6 +8,7 @@ import { alertsOff, alertsOn, nightView, pageFor, PASS_EVERY_MS, passLine, pushS
 import { LANGUAGE_INFO } from "./i18n.js";
 import { readReplay, replayButton, replayError, replayLines, rw, svgDataUrl } from "./replay1214.js";
 import { agencyName, bookedWith, footerParts, officeCall, reachedView, shareNote, shareOut } from "./family-ux.js";
+import { whenSettled } from "./net1214.js";
 import { appFirst, appWords, openAppLink, playLink } from "./appfirst.js";
 
 const bands = { calm: "toneCalm", checkin: "toneCheckin", help: "toneHelp", quiet: "toneQuiet" };
@@ -17,6 +18,8 @@ let timer = null;
 let current = null;
 let currentKey = null;
 let shownState = null;
+// The first reads of the link this page was opened with (see the last lines).
+let firstReads = [];
 
 function readSaved() {
   try {
@@ -568,7 +571,8 @@ function startDrop(key) {
   lastDrop = null;
   paintDrop();
   if (!dropKey) return;
-  refreshDrop();
+  const read = refreshDrop();
+  firstReads?.push(read);
   dropTimer = setInterval(() => {
     if (!document.hidden) refreshDrop();
   }, DROP_EVERY_MS);
@@ -770,7 +774,8 @@ function startFamily(key) {
   alertsState = "";
   paintFamily();
   if (!familyKey) return;
-  refreshFamily();
+  const read = refreshFamily();
+  firstReads?.push(read);
   familyTimer = setInterval(() => { if (!document.hidden) refreshFamily(); }, PASS_EVERY_MS);
   // Alerts already on in this browser (from an earlier visit).
   swReg(false).then(async (reg) => {
@@ -865,7 +870,8 @@ function start(input) {
   $("status").hidden = false;
   $("sentence").textContent = t.openingJourney();
   clearInterval(timer);
-  refresh(shown);
+  const read = refresh(shown);
+  firstReads?.push(read);
   // A hidden tab skips the poll; it reads at once when shown again.
   timer = setInterval(() => {
     if (!document.hidden) refresh(shown);
@@ -934,4 +940,13 @@ paintPage();
 $("band").textContent = t.webJourney();
 showEnter();
 start(location.hash.slice(1));
+// The cards under the status wait for each other and show together, so the
+// map does not jump down as each one arrives. Only when the page opens: a code
+// typed later never hides the form under the person's finger.
+if (firstReads.length) {
+  document.body.classList.add("settling");
+  document.body.classList.toggle("fam", !!familyKey);
+  whenSettled(firstReads, () => document.body.classList.remove("settling", "fam"));
+}
+firstReads = null;
 addEventListener("hashchange", () => start(location.hash.slice(1)));
