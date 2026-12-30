@@ -70,8 +70,18 @@ test("start page: footer without an agency, no agency name, no office button; fo
 });
 
 const CODE = "AB23-CD45";
-const KEY = Uint8Array.from({ length: 16 }, (_, i) => i);
-const KEY_TEXT = "AAECAwQFBgcICQoLDA0ODw";
+import crypto from "node:crypto";
+import { linkKeyForPub as linkForPub, linkKeyText as textOfLink } from "../hushmile-viewer.js";
+// The traveller's write key (lib/write_key.dart): with a link key only signed updates are read.
+const WKEY = crypto.createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.alloc(32, 7)]), format: "der", type: "pkcs8" });
+const WPUB = crypto.createPublicKey(WKEY).export({ format: "der", type: "spki" }).subarray(-32);
+const KEY = await linkForPub(new Uint8Array(WPUB));
+function signed(kind, obj) {
+  const json = JSON.stringify(obj);
+  const base = `${json.slice(0, -1)},"_pk":"${WPUB.toString("base64url")}","_sg":"${"A".repeat(86)}"}`;
+  return `${base.slice(0, -88)}${crypto.sign(null, Buffer.from(`hushmile-sig-v1\n${kind}\n${base}`), WKEY).toString("base64url")}"}`;
+}
+const KEY_TEXT = textOfLink(KEY);
 
 test("arrived journey: green stone with the time, Share copies plain words, office button, agency on top", async () => {
   const now = Date.now();
@@ -79,8 +89,8 @@ test("arrived journey: green stone with the time, Share copies plain words, offi
   const trip = { name: "Ravi", to: "Vijayawada", poly: "_p~iF~ps|U_ulLnnqC", spd: 60, start: now - 3 * 3600000, stops: [["Hyderabad", 0, 0, 0], ["Vijayawada", 1, 1, 120]] };
   const spot = { km: 120, updatedAt: end, endAt: end, end: "arrived", revoked: true, ag: { n: "Sri Travels", ph: "+91 98450 12345", ref: "BK-77" } };
   const messages = {
-    [await topicFor(CODE, "trip", KEY)]: [await sealFor(CODE, "trip", JSON.stringify(trip), KEY)],
-    [await topicFor(CODE, "spot", KEY)]: [await sealFor(CODE, "spot", JSON.stringify(spot), KEY)],
+    [await topicFor(CODE, "trip", KEY)]: [await sealFor(CODE, "trip", signed("trip", trip), KEY)],
+    [await topicFor(CODE, "spot", KEY)]: [await sealFor(CODE, "spot", signed("spot", spot), KEY)],
   };
   const fetch = async (url) => {
     if (url === "https://api.hushmile.com/v1/family/pass") return { ok: true, status: 200, json: async () => ({ state: "active", expiresAt: now + 3600000, bookAgain: { agency: "Sri Travels", phone: "9845012345" } }) };

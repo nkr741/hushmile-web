@@ -81,12 +81,17 @@
     return;
   }
   var android = /Android/i.test(navigator.userAgent);
-  var target = android
-    ? "intent://duty?" + q + "#Intent;scheme=hushmile;package=app.hushmile.journey;end"
-    : "hushmile://duty?" + q;
+  // Only an Android intent pinned to the Hushmile package carries this. On
+  // other phones a custom scheme could be claimed by another app, so the
+  // code or link is copied into Hushmile instead (Universal Links aside).
+  var target = android ? "intent://duty?" + q + "#Intent;scheme=hushmile;package=app.hushmile.journey;end" : "";
   var openBtn = document.getElementById("open");
-  openBtn.href = target;
-  show("open");
+  if (android) {
+    openBtn.href = target;
+    show("open");
+  } else {
+    document.getElementById("lead").hidden = true;
+  }
   show("copy");
   show("help");
   document.getElementById("copy").addEventListener("click", function () {

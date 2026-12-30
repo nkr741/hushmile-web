@@ -91,12 +91,17 @@
   // An Android intent addressed to the Hushmile package: no other app that
   // registered hushmile:// can receive the driver secret.
   var android = /Android/i.test(navigator.userAgent);
-  var target = android
-    ? "intent://drive?" + q + "#Intent;scheme=hushmile;package=app.hushmile.journey;end"
-    : "hushmile://drive?" + q;
+  // Only an Android intent pinned to the Hushmile package carries this. On
+  // other phones a custom scheme could be claimed by another app, so the
+  // code or link is copied into Hushmile instead (Universal Links aside).
+  var target = android ? "intent://drive?" + q + "#Intent;scheme=hushmile;package=app.hushmile.journey;end" : "";
   var openBtn = document.getElementById("open");
-  openBtn.href = target;
-  show("open");
+  if (android) {
+    openBtn.href = target;
+    show("open");
+  } else {
+    document.getElementById("lead").hidden = true;
+  }
   show("copy");
   show("help");
   document.getElementById("copy").addEventListener("click", function () {

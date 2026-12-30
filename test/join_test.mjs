@@ -29,9 +29,12 @@ test("a good link shows the code and opens hushmile://join on Android", () => {
   assert.match(replaced, /^intent:\/\/join\?code=ABCD-EFGH-JKMN#Intent;scheme=hushmile;package=app\.hushmile\.journey;end$/);
 });
 
-test("iPhone gets the hushmile:// link, nothing opens by itself", () => {
+test("iPhone gets no custom-scheme link: the secret is copied into the app", () => {
   const { els, replaced } = run("#ABCDEFGHJKMN", "iPhone");
-  assert.equal(els.open.href, "hushmile://join?code=ABCD-EFGH-JKMN");
+  assert.ok(!String(els.open.href || "").includes("hushmile://"));
+  assert.equal(els.open.hidden, true);
+  assert.equal(els.copy.hidden, false);
+  assert.equal(els.help.hidden, false);
   assert.equal(replaced, "");
 });
 

@@ -2,7 +2,9 @@
 // links the travel desk makes for a group booking:
 //   tour.html#TOUR.KEY   the guide: add names, start a halt "leaves in N min",
 //                        see who is not back and remind them on WhatsApp
-//   board.html#TOUR.KEY  the passengers: tap your own name, "I'm back on the bus"
+//   board.html#TOUR.KEY  the passengers: tap your own name, "I'm back on the bus".
+//                        Since API 1.6.46 the shared link only asks the guide to
+//                        confirm; a personal link counts its own passenger.
 // The key is after #, so it never reaches the web host, and it is sent to
 // api.hushmile.com in a POST body, never in a URL. No accounts, no photos.
 // The server decides which link is which (the answer's "role").
@@ -67,7 +69,7 @@ export function haltState(view, now) {
 /** Not back first (in the guide's order), then back. */
 export function missingFirst(pax) {
   const list = Array.isArray(pax) ? pax : [];
-  return [...list.filter((p) => !p.back), ...list.filter((p) => p.back)];
+  return [...list.filter((p) => !p.back && p.asked), ...list.filter((p) => !p.back && !p.asked), ...list.filter((p) => p.back)];
 }
 
 /** UX-35: the people still to come back stay as rows; those back fold into
@@ -279,12 +281,21 @@ function startPage() {
       row.append(el("span", { className: "ok", textContent: `✓ ${t.webTourIsBack()}` }));
       // Only the guide can set someone back to not back, later on.
       if (guide && view.open !== false) row.append(el("button", { type: "button", className: "link", textContent: t.webTourNotBack(), onclick: () => call("back", { pax: p.id, back: false }) }));
+    } else if (halt && p.asked && !guide) {
+      row.append(el("span", { className: "warn", textContent: t.webTourAsked() }));
     } else if (halt) {
+      if (p.asked) row.append(el("span", { className: "warn", textContent: t.webTourAskedGuide() }));
       row.append(el("button", { type: "button", textContent: guide ? t.webTourMark() : t.webTourBack(), onclick: () => markBack(p) }));
       if (guide) {
         const wa = nudgeLink(p, view.halt.leavesAt);
         row.append(wa ? el("a", { className: "btn ghost", href: wa, target: "_blank", rel: "noopener noreferrer", textContent: t.webTourNudge() }) : el("span", { className: "sub", textContent: t.webTourNoPhone() }));
       }
+    }
+    if (guide && p.pass && view.open !== false) {
+      row.append(el("button", { type: "button", className: "link", textContent: t.webTourPassShare(), onclick: () => {
+        if (navigator.share) navigator.share({ title: p.name, url: p.pass }).catch(() => {});
+        else navigator.clipboard?.writeText(p.pass).catch(() => {});
+      } }));
     }
     if (guide && view.open !== false) {
       row.append(el("button", { type: "button", className: "link", textContent: t.webTourRemove(), onclick: () => { if (confirm(`${t.webTourRemove()}: ${p.name}?`)) call("pax", { remove: [p.id] }); } }));
@@ -338,7 +349,7 @@ function startPage() {
   async function markBack(p) {
     await call("back", { pax: p.id, back: true });
     if (note) return;
-    undo = { id: p.id, name: p.name };
+    undo = { id: p.id, name: p.name, asked: ((view && view.pax) || []).some((x) => x.id === p.id && x.asked) };
     clearTimeout(undoTimer);
     undoTimer = setTimeout(() => { undo = null; paintUndo(); }, UNDO_MS);
     paintUndo();
@@ -351,7 +362,7 @@ function startPage() {
     bar.hidden = !undo;
     if (!undo) return;
     const was = undo;
-    bar.append(el("span", { textContent: t.webTourSnack({ name: was.name }) }));
+    bar.append(el("span", { textContent: (was.asked ? t.webTourAskSnack : t.webTourSnack)({ name: was.name }) }));
     bar.append(el("button", { type: "button", id: "undo-btn", textContent: t.webTourUndoShort(), onclick: () => {
       clearTimeout(undoTimer);
       undo = null;

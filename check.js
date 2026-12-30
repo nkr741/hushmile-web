@@ -404,7 +404,10 @@ if (typeof document !== "undefined") {
     const v = res.body;
     document.title = t.kTitle;
     const parts = [];
-    if (pax) parts.push(card({ tone: "good", title: t.kTitle, body: t.kDone({ name: pax.name }) }));
+    // API 1.6.46: the shared code only asks; the guide or driver confirms.
+    const waiting = pax && (v.pax || []).some((p) => p.id === pax.id && !p.back);
+    if (waiting) parts.push(card({ tone: "quiet", title: t.kTitle, body: t.kAsked({ name: pax.name }) }));
+    else if (pax) parts.push(card({ tone: "good", title: t.kTitle, body: t.kDone({ name: pax.name }) }));
     else parts.push(card({ tone: "quiet", title: t.kTitle, body: t.kPick }));
     if (v.halt && v.halt.place) parts.push(el("p", { class: "small" }, t.kAt({ place: v.halt.place })));
     parts.push(el("p", { class: "small" }, t.kCount({ back: v.back || 0, total: v.total || 0 })));
