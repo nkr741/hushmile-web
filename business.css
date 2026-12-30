@@ -11,3 +11,6 @@
 .partner-guide .bp-user{margin:.6rem .2rem;text-align:right;font-weight:600}
 .partner-guide .bp-topics{font-size:.9rem;border-top:1px solid #cadddf;padding-top:.75rem}
 .partner-guide small:empty{display:none}
+.partner-guide .bp-answer{white-space:pre-line}
+.partner-guide select{font:inherit;border:1px solid #b6cdd5;border-radius:.8rem;padding:.55rem;min-height:44px;background:white;color:#124955}
+.partner-guide :disabled{opacity:.65;cursor:progress}
