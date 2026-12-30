@@ -24,3 +24,10 @@ test("only the isolated public guide calls the optional matcher", () => {
   assert.match(read("privacy.html"),/id="business-partner"/);
   assert.match(read("agency.html"),/business.html/);
 });
+test("ROI uses whole fleet, includes losses and never divides by a zero fee",async()=>{
+  const {projection}=await import("../business.mjs");
+  const t=guide.words.en;
+  assert.match(projection({spend:1500000,rate:3,fee:5000},t),/₹40000 · Annual after fees ₹480000\nROI 800.0%/);
+  assert.match(projection({spend:50000,rate:1.5,fee:1000},t),/ROI -25.0%/);
+  assert.doesNotMatch(projection({spend:1,rate:0,fee:0},t),/ROI|Infinity|NaN/);
+});
