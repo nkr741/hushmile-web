@@ -1,7 +1,7 @@
 export default {
   "words": {
     "en": {
-      "title": "Business partner",
+      "title": "Agent Smile",
       "start": "How many vehicles do you run? Tell me what takes most of your time today.",
       "question": "Ask about your business",
       "setup": "Set up Travel Desk",
@@ -30,7 +30,7 @@ export default {
       "ready": "Your next step",
       "continue": "Open",
       "role": "Overview",
-      "roleText": "Travel Desk brings bookings, vehicles, driver duty and collections into one place. Tell me about a problem or try a trip from booking to settlement.",
+      "roleText": "I’m Agent Smile. Travel Desk brings bookings, vehicles, driver duty and collections into one place. Tell me about a problem or try a trip from booking to settlement.",
       "fleetText": "Add a registration number or import the vehicle list. Check service and document dates before assigning a vehicle.",
       "driverText": "Add each driver once. Share their own duty invitation privately. They can mark duty and the office can review attendance and corrections.",
       "bookingText": "Speak or paste the pickup, destination, time, vehicle, passenger and fare. Review missing details before saving. For an open rental choose the rental option.",
@@ -128,7 +128,7 @@ export default {
       "inviteDuty": "Invite driver · Drivers"
     },
     "te": {
-      "title": "వ్యాపార సహాయకుడు",
+      "title": "Agent Smile",
       "start": "మీకు ఎన్ని వాహనాలున్నాయి? ఏ పనికి ఎక్కువ సమయం పడుతోంది?",
       "question": "మీ వ్యాపారం గురించి అడగండి",
       "setup": "ట్రావెల్ డెస్క్ తెరవండి",
@@ -157,7 +157,7 @@ export default {
       "ready": "మీ తదుపరి పని",
       "continue": "తెరవండి",
       "role": "పరిచయం",
-      "roleText": "బుకింగ్‌లు, వాహనాలు, డ్యూటీలు, వసూళ్లు ఒకేచోట. సమస్య చెప్పండి లేదా బుకింగ్ నుంచి సెటిల్‌మెంట్ వరకు చూడండి.",
+      "roleText": "నేను ఏజెంట్ స్మైల్‌ని. బుకింగ్‌లు, వాహనాలు, డ్యూటీలు, వసూళ్లు ఒకేచోట. సమస్య చెప్పండి లేదా బుకింగ్ నుంచి సెటిల్‌మెంట్ వరకు చూడండి.",
       "fleetText": "నంబర్ చేర్చండి లేదా వాహనాల జాబితా తెప్పించండి. కేటాయించే ముందు సర్వీస్, పత్రాల తేదీలు చూడండి.",
       "driverText": "డ్రైవర్‌ను ఒకసారి చేర్చి డ్యూటీ లింక్ విడిగా పంపండి. వారు డ్యూటీ నమోదు చేస్తారు. ఆఫీసు హాజరు, మార్పులు చూడగలదు.",
       "bookingText": "పికప్, గమ్యం, సమయం, వాహనం, ప్రయాణికుడు, ఛార్జీ చెప్పండి. సేవ్ చేసే ముందు వివరాలు చూడండి. గమ్యం లేకపోతే రెంటల్ ఎంచుకోండి.",
@@ -255,7 +255,7 @@ export default {
       "inviteDuty": "డ్రైవర్‌ను ఆహ్వానించండి · డ్రైవర్లు"
     },
     "hi": {
-      "title": "व्यवसाय सहायक",
+      "title": "Agent Smile",
       "start": "आपकी कितनी गाड़ियाँ हैं? किस काम में सबसे ज़्यादा समय लगता है?",
       "question": "अपने काम के बारे में पूछें",
       "setup": "ट्रैवल डेस्क खोलें",
@@ -284,7 +284,7 @@ export default {
       "ready": "अगला कदम",
       "continue": "खोलें",
       "role": "परिचय",
-      "roleText": "बुकिंग, गाड़ियाँ, ड्यूटी और वसूली एक जगह। समस्या बताएँ या बुकिंग से हिसाब तक देखें।",
+      "roleText": "मैं एजेंट स्माइल हूँ। बुकिंग, गाड़ियाँ, ड्यूटी और वसूली एक जगह। समस्या बताएँ या बुकिंग से हिसाब तक देखें।",
       "fleetText": "नंबर जोड़ें या सूची आयात करें। गाड़ी देने से पहले सर्विस और कागज़ की तारीखें जाँचें।",
       "driverText": "ड्राइवर जोड़कर उनका निजी ड्यूटी लिंक भेजें। वे ड्यूटी दर्ज करते हैं। दफ़्तर हाज़िरी और सुधार देख सकता है।",
       "bookingText": "पिकअप, मंज़िल, समय, गाड़ी, यात्री और किराया बोलें। सेव करने से पहले जाँचें। मंज़िल तय न हो तो रेंटल चुनें।",
@@ -382,7 +382,7 @@ export default {
       "inviteDuty": "ड्राइवर बुलाएँ · ड्राइवर"
     },
     "ta": {
-      "title": "தொழில் உதவியாளர்",
+      "title": "Agent Smile",
       "start": "எத்தனை வாகனங்கள் உள்ளன? எந்த வேலைக்கு அதிக நேரம் ஆகிறது?",
       "question": "உங்கள் தொழில் பற்றிக் கேளுங்கள்",
       "setup": "பயண அலுவலகத்தைத் தொடங்கவும்",
@@ -411,7 +411,7 @@ export default {
       "ready": "அடுத்த படி",
       "continue": "திறக்கவும்",
       "role": "அறிமுகம்",
-      "roleText": "பதிவு, வாகனம், பணி, வசூல் ஒரே இடத்தில். சிக்கலைச் சொல்லுங்கள் அல்லது பதிவு முதல் கணக்கு வரை பாருங்கள்.",
+      "roleText": "நான் ஏஜென்ட் ஸ்மைல். பதிவு, வாகனம், பணி, வசூல் ஒரே இடத்தில். சிக்கலைச் சொல்லுங்கள் அல்லது பதிவு முதல் கணக்கு வரை பாருங்கள்.",
       "fleetText": "எண் சேர்க்கவும் அல்லது பட்டியலை இறக்குமதி செய்யவும். ஒதுக்கும் முன் பராமரிப்பும் ஆவணத் தேதிகளும் பார்க்கவும்.",
       "driverText": "ஓட்டுநரைச் சேர்த்து தனிப்பட்ட பணி இணைப்பை அனுப்பவும். அவர் பணி பதிவு செய்வார். அலுவலகம் வருகை மற்றும் திருத்தங்களைப் பார்க்கலாம்.",
       "bookingText": "புறப்படும் இடம், இலக்கு, நேரம், வாகனம், பயணி, கட்டணம் சொல்லுங்கள். சேமிக்கும் முன் சரிபார்க்கவும். இலக்கு இல்லையெனில் வாடகை தேர்வு செய்யவும்.",
@@ -509,7 +509,7 @@ export default {
       "inviteDuty": "ஓட்டுநரை அழை · ஓட்டுநர்கள்"
     },
     "kn": {
-      "title": "ವ್ಯಾಪಾರ ಸಹಾಯಕ",
+      "title": "Agent Smile",
       "start": "ಎಷ್ಟು ವಾಹನಗಳಿವೆ? ಯಾವ ಕೆಲಸಕ್ಕೆ ಹೆಚ್ಚು ಸಮಯ ಬೇಕಾಗುತ್ತದೆ?",
       "question": "ನಿಮ್ಮ ವ್ಯವಹಾರದ ಬಗ್ಗೆ ಕೇಳಿ",
       "setup": "ಟ್ರಾವೆಲ್ ಡೆಸ್ಕ್ ಆರಂಭಿಸಿ",
@@ -538,7 +538,7 @@ export default {
       "ready": "ಮುಂದಿನ ಹೆಜ್ಜೆ",
       "continue": "ತೆರೆಯಿರಿ",
       "role": "ಪರಿಚಯ",
-      "roleText": "ಬುಕಿಂಗ್, ವಾಹನ, ಕರ್ತವ್ಯ ಮತ್ತು ವಸೂಲಿ ಒಂದೇ ಕಡೆ. ಸಮಸ್ಯೆ ಹೇಳಿ ಅಥವಾ ಬುಕಿಂಗ್‌ನಿಂದ ಲೆಕ್ಕದವರೆಗೆ ನೋಡಿ.",
+      "roleText": "ನಾನು ಏಜೆಂಟ್ ಸ್ಮೈಲ್. ಬುಕಿಂಗ್, ವಾಹನ, ಕರ್ತವ್ಯ ಮತ್ತು ವಸೂಲಿ ಒಂದೇ ಕಡೆ. ಸಮಸ್ಯೆ ಹೇಳಿ ಅಥವಾ ಬುಕಿಂಗ್‌ನಿಂದ ಲೆಕ್ಕದವರೆಗೆ ನೋಡಿ.",
       "fleetText": "ನಂಬರ್ ಸೇರಿಸಿ ಅಥವಾ ಪಟ್ಟಿ ಆಮದು ಮಾಡಿ. ನಿಯೋಜನೆಗೂ ಮುನ್ನ ಸರ್ವಿಸ್ ಮತ್ತು ದಾಖಲೆ ದಿನಾಂಕ ನೋಡಿ.",
       "driverText": "ಚಾಲಕರನ್ನು ಸೇರಿಸಿ ವೈಯಕ್ತಿಕ ಕರ್ತವ್ಯ ಲಿಂಕ್ ಕಳುಹಿಸಿ. ಅವರು ಡ್ಯೂಟಿ ದಾಖಲಿಸುತ್ತಾರೆ. ಕಚೇರಿ ಹಾಜರಿ ಮತ್ತು ತಿದ್ದುಪಡಿಗಳನ್ನು ನೋಡಬಹುದು.",
       "bookingText": "ಪಿಕಪ್, ಗಮ್ಯ, ಸಮಯ, ವಾಹನ, ಪ್ರಯಾಣಿಕ ಮತ್ತು ದರ ಹೇಳಿ. ಉಳಿಸುವ ಮುನ್ನ ಪರಿಶೀಲಿಸಿ. ಗಮ್ಯ ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ ಬಾಡಿಗೆ ಆಯ್ಕೆ ಮಾಡಿ.",
@@ -649,7 +649,7 @@ export default {
     "booking": "book|booking|new trip|schedule|pickup|rental|destination|trip|బుకింగ్|ట్రిప్|బుక్|बुकिंग|यात्रा|பயண|பதிவு|ಪ್ರಯಾಣ|ಬುಕಿಂಗ್",
     "driver": "driver|duty|attendance|roster|హాజరు|డ్రైవర్|ड्राइवर|हाज़िरी|ஓட்டுநர்|வருகை|ಚಾಲಕ|ಹಾಜರಿ",
     "fleet": "vehicle|car|cab|documents|service|papers|insurance|registration|వాహన|కారు|गाड़ी|वाहन|வாகன|ಕಾರು|ವಾಹನ",
-    "role": "what is hushmile|explain|overview|problems|help|benefit|hello|hi|how does|పరిచయం|చెప్పు|परिचय|அறிமுகம்|ಪರಿಚಯ|నమస్కారం|నమస్తే|నమస్కారము|హలో|namaste|నాకు ఏం ఉపయోగం|నాకేంటి లాభం|ఎలా ఉపయోగం|what do you do|what can you do|sell me|pitch",
+    "role": "what is hushmile|explain|overview|problems|help|benefit|hello|hi|how does|పరిచయం|చెప్పు|परिचय|அறிமுகம்|ಪರಿಚಯ|నమస్కారం|నమస్తే|నమస్కారము|హలో|namaste|నాకు ఏం ఉపయోగం|నాకేంటి లాభం|ఎలా ఉపయోగం|what do you do|what can you do|sell me|pitch|who are you|what is your name|what's your name|మీ పేరేంటి|మీ పేరు ఏమిటి|నీ పేరేంటి|आपका नाम क्या है|உங்கள் பெயர் என்ன|ನಿಮ್ಮ ಹೆಸರೇನು",
     "demo": "demo|show me around|walkthrough|డెమో|डेमो|செயல்விளக்கம்|ಪ್ರಾತ್ಯಕ್ಷಿಕೆ",
     "setup": "set up|setup|sign up|onboard|create account|register agency|సెటప్|సెట్ అప్|सेटअप|அமைப்பு|ಸೆಟಪ್",
     "import": "import|excel|spreadsheet|csv|registers|register book|దిగుమతి|ఎక్సెల్|आयात|एक्सेल|பதிவேடு|இறக்குமதி|ಆಮದು"
