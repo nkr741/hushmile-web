@@ -36,9 +36,12 @@ test("a good invite opens hushmile://circle on Android with the invite", () => {
   assert.equal(els.bad.hidden, true);
 });
 
-test("iPhone gets the hushmile:// link, nothing opens by itself", () => {
+test("iPhone gets no custom-scheme link: the secret is copied into the app", () => {
   const { els, replaced } = run("#" + INVITE, "iPhone");
-  assert.equal(els.open.href, `hushmile://circle?c=${INVITE}`);
+  assert.ok(!String(els.open.href || "").includes("hushmile://"));
+  assert.equal(els.open.hidden, true);
+  assert.equal(els.copy.hidden, false);
+  assert.equal(els.help.hidden, false);
   assert.equal(replaced, "");
 });
 

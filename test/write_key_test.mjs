@@ -90,14 +90,14 @@ test("a watch-code holder cannot post an accepted update", async () => {
   assert.equal(notFromPhoneCount(CODE), 3);
 });
 
-test("journeys from 1.6.8 and older, and code-only links, read as before", async () => {
+test("with a link key nothing unsigned is read; code-only journeys read as before", async () => {
   resetReads();
   resetTrust();
   const old = Uint8Array.from(crypto.randomBytes(16));
   const r = relays();
   await r.add(FALLBACK_RELAY, JSON.stringify({ km: 7 }), old);
-  assert.equal((await latest(CODE, "spot", "3h", r.fetcher, [PRIMARY_RELAY, FALLBACK_RELAY], old)).km, 7);
-  assert.equal(notFromPhoneCount(CODE), 0);
+  assert.equal(await latest(CODE, "spot", "3h", r.fetcher, [PRIMARY_RELAY, FALLBACK_RELAY], old), null);
+  assert.equal(notFromPhoneCount(CODE), 1);
   resetReads();
   const r2 = relays();
   const w = writer(crypto.randomBytes(32));

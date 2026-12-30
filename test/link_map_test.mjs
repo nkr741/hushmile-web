@@ -1,6 +1,17 @@
 // node --test test/  — journey format 3 (link key), its migration, and the map.
 import assert from "node:assert/strict";
 import test from "node:test";
+import crypto from "node:crypto";
+import { linkKeyForPub as linkForPub } from "../hushmile-viewer.js";
+// The traveller's write key (lib/write_key.dart): with a link key only signed updates are read.
+const WKEY = crypto.createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.alloc(32, 7)]), format: "der", type: "pkcs8" });
+const WPUB = crypto.createPublicKey(WKEY).export({ format: "der", type: "spki" }).subarray(-32);
+const WLINK = await linkForPub(new Uint8Array(WPUB));
+function signed(kind, obj) {
+  const json = JSON.stringify(obj);
+  const base = `${json.slice(0, -1)},"_pk":"${WPUB.toString("base64url")}","_sg":"${"A".repeat(86)}"}`;
+  return `${base.slice(0, -88)}${crypto.sign(null, Buffer.from(`hushmile-sig-v1\n${kind}\n${base}`), WKEY).toString("base64url")}"}`;
+}
 import { ESCROW_N, KEY_API, KEY_LOOK_AGAIN_MS, escrowId, landmarkLine, latest, linkKeyFromText, linkKeyText, load, lookUpLinkKey, mapAgeLine, mapData, openFor, rainLine, readInput, scrypt, sealFor, setLanguage, topicFor, unwrapLinkKey, wrapLinkKey } from "../hushmile-viewer.js";
 
 const CODE = "AB23-CD45";
@@ -69,12 +80,12 @@ const spotBody = { km: 60, updatedAt: now - 60000, movedAt: now - 60000, lat: 17
 
 test("link path: a format 3 journey opens with the key from the link", async () => {
   const messages = {
-    [await topicFor(CODE, "trip", KEY)]: [await sealFor(CODE, "trip", JSON.stringify(tripBody), KEY)],
+    [await topicFor(CODE, "trip", WLINK)]: [await sealFor(CODE, "trip", signed("trip", tripBody), WLINK)],
     [await topicFor(CODE, "trip")]: [await sealFor(CODE, "trip", JSON.stringify(tripBody))],
-    [await topicFor(CODE, "spot", KEY)]: [await sealFor(CODE, "spot", JSON.stringify(spotBody), KEY)],
+    [await topicFor(CODE, "spot", WLINK)]: [await sealFor(CODE, "spot", signed("spot", spotBody), WLINK)],
   };
   const { fetcher, asked } = relayWith(messages)();
-  const state = await load(CODE, fetcher, now, KEY);
+  const state = await load(CODE, fetcher, now, WLINK);
   assert.equal(state.kmLeft, 60);
   assert.ok(!asked.some((u) => u.startsWith(KEY_API)), "a link with the key never asks the server");
   assert.ok(!asked.some((u) => u.includes("firebase=no")), "a link with the key sends no 'seen' on the old channel");
@@ -83,9 +94,9 @@ test("link path: a format 3 journey opens with the key from the link", async () 
 
 test("code path: a code-only page tells the phone, then gets the scrypt-wrapped key", async () => {
   const messages = {
-    [await topicFor(CODE, "trip", KEY)]: [await sealFor(CODE, "trip", JSON.stringify(tripBody), KEY)],
+    [await topicFor(CODE, "trip", WLINK)]: [await sealFor(CODE, "trip", signed("trip", tripBody), WLINK)],
     [await topicFor(CODE, "trip")]: [await sealFor(CODE, "trip", JSON.stringify(tripBody))],
-    [await topicFor(CODE, "spot", KEY)]: [await sealFor(CODE, "spot", JSON.stringify(spotBody), KEY)],
+    [await topicFor(CODE, "spot", WLINK)]: [await sealFor(CODE, "spot", signed("spot", spotBody), WLINK)],
   };
   const boxes = {};
   const { fetcher, asked, posted } = relayWith(messages)(boxes);
@@ -96,7 +107,7 @@ test("code path: a code-only page tells the phone, then gets the scrypt-wrapped 
   assert.equal(posted[0].topic, await topicFor(CODE, "seen"));
   assert.deepEqual(Object.keys(JSON.parse(await openFor(CODE, "seen", posted[0].body))).sort(), ["at", "seen"]);
   // The phone escrows; a minute later the page does not ask yet (rate limit)...
-  boxes[await escrowId(CODE)] = await wrapLinkKey(CODE, KEY);
+  boxes[await escrowId(CODE)] = await wrapLinkKey(CODE, WLINK);
   await load(CODE, fetcher, now + 60000);
   assert.equal(asked.filter((u) => u.startsWith(KEY_API)).length, 1);
   // ...after KEY_LOOK_AGAIN_MS it does, and reads the format 3 points.
@@ -111,8 +122,8 @@ test("code path: a code-only page tells the phone, then gets the scrypt-wrapped 
 test("format 3 only: a code-only page waits and tells the phone, then opens once the key is escrowed", async () => {
   const CODE3 = "PL23-MN45";
   const messages = {
-    [await topicFor(CODE3, "trip", KEY)]: [await sealFor(CODE3, "trip", JSON.stringify(tripBody), KEY)],
-    [await topicFor(CODE3, "spot", KEY)]: [await sealFor(CODE3, "spot", JSON.stringify(spotBody), KEY)],
+    [await topicFor(CODE3, "trip", WLINK)]: [await sealFor(CODE3, "trip", signed("trip", tripBody), WLINK)],
+    [await topicFor(CODE3, "spot", WLINK)]: [await sealFor(CODE3, "spot", signed("spot", spotBody), WLINK)],
   };
   const boxes = {};
   const { fetcher, asked, posted } = relayWith(messages)(boxes);
@@ -132,7 +143,7 @@ test("format 3 only: a code-only page waits and tells the phone, then opens once
   assert.equal(mid.waiting, true);
   assert.equal(asked.filter((u) => u.startsWith(KEY_API)).length, 2);
   // The driver's phone escrows. The next refresh opens the format 3 journey.
-  boxes[await escrowId(CODE3)] = await wrapLinkKey(CODE3, KEY);
+  boxes[await escrowId(CODE3)] = await wrapLinkKey(CODE3, WLINK);
   const later = await load(CODE3, fetcher, now + 120000);
   assert.equal(later.kmLeft, 60);
   assert.equal(later.waiting, undefined);
@@ -143,7 +154,7 @@ test("a keyed link with no journey yet waits and does not say the code is not op
   const CODE4 = "RT23-YN45";
   const { fetcher, asked, posted } = relayWith({})();
   setLanguage("en");
-  const first = await load(CODE4, fetcher, now, KEY);
+  const first = await load(CODE4, fetcher, now, WLINK);
   assert.equal(first.waiting, true);
   assert.equal(first.sentence, "Waiting for the first update");
   assert.match(first.body, /^Keep this page open\. It usually appears within a minute after they start\./);
@@ -151,7 +162,7 @@ test("a keyed link with no journey yet waits and does not say the code is not op
   assert.ok(!asked.some((u) => u.startsWith(KEY_API)), "a keyed link does not ask the server for a key");
 });
 
-test("old journeys (format 2) still open: no key on the server, or a key with nothing behind it", async () => {
+test("old journeys (format 2) still open with the code alone, never over a link key", async () => {
   const OLD = "ZX23-CV45";
   const messages = {
     [await topicFor(OLD, "trip")]: [await sealFor(OLD, "trip", JSON.stringify(tripBody))],
@@ -160,7 +171,7 @@ test("old journeys (format 2) still open: no key on the server, or a key with no
   const { fetcher } = relayWith(messages)();
   assert.equal(await lookUpLinkKey(OLD, fetcher), null);
   assert.equal((await load(OLD, fetcher, now)).kmLeft, 60);
-  assert.equal((await load(OLD, fetcher, now, KEY)).kmLeft, 60, "falls back to format 2");
+  assert.equal((await load(OLD, fetcher, now, WLINK)).waiting, true, "no unsigned fallback on a keyed link");
 });
 
 test("a busy key server is asked again later", async () => {

@@ -400,7 +400,12 @@ export function lookUpLinkKey(code, fetcher = globalThis.fetch, now = Date.now()
         return null;
       }
       const body = await res.json();
-      const key = typeof body.box === "string" && typeof body.salt === "string" ? await unwrapLinkKey(code, body) : null;
+      let key = typeof body.box === "string" && typeof body.salt === "string" ? await unwrapLinkKey(code, body) : null;
+      // API 1.6.46 names the write key that kept the box: the link key must commit to it.
+      if (key && typeof body.pub === "string") {
+        if (await pubMatchesLink(body.pub, key)) trustedPubs.set(bare, body.pub);
+        else key = null;
+      }
       entry.found = Boolean(key);
       return key;
     } catch {
@@ -623,9 +628,11 @@ export function resetTrust() {
  * Throws only when no relay answered. */
 export async function latest(code, kind, since = "3h", fetcher = globalThis.fetch, relays = RELAYS, link = null) {
   if (link) {
-    // Format 3 first; nothing there means a journey from an older app.
+    // Format 3 first. The route is never on the code-only channel, and what
+    // is read there must carry the same journey's signature.
     const strong = await latestOn(code, kind, since, fetcher, relays, link);
-    if (strong != null) return strong;
+    if (strong != null || kind === "trip") return strong;
+    return latestOn(code, kind, since, fetcher, relays, null, link);
   }
   return latestOn(code, kind, since, fetcher, relays, null);
 }
@@ -684,10 +691,11 @@ export function resetReads() {
 
 const newer = (a, b) => a && (!b || a.at[0] > b.at[0] || (a.at[0] === b.at[0] && a.at[1] > b.at[1]));
 
-async function latestOn(code, kind, since, fetcher, relays, link) {
-  const topic = await topicFor(code, kind, link);
+async function latestOn(code, kind, since, fetcher, relays, sealKey, owner = sealKey) {
+  const topic = await topicFor(code, kind, sealKey);
+  const link = kind === "seen" ? null : owner;
   const awake = relays.filter((relay) => !relayResting(relay));
-  const answers = await Promise.allSettled((awake.length ? awake : relays).map((relay) => readRelay(relay, topic, code, kind, since, fetcher, link)));
+  const answers = await Promise.allSettled((awake.length ? awake : relays).map((relay) => readRelay(relay, topic, code, kind, since, fetcher, sealKey, link)));
   const read = answers.filter((a) => a.status === "fulfilled").map((a) => a.value);
   if (!read.length) throw answers[0].reason || new Error("relay");
   // Relays answer in any order. Every relay time is noted first, and only then
@@ -708,8 +716,8 @@ async function latestOn(code, kind, since, fetcher, relays, link) {
   let best = null;
   for (const found of ok) {
     if (!found) continue;
-    if (trusted) {
-      for (const [k, item] of found.byPub) {
+    if (link) {
+      for (const [k, item] of trusted ? found.byPub : []) {
         if (!k.startsWith(`${trusted}#`)) continue;
         const n = item.chain ? item.chain.length : 0;
         if ((item.chain && !chainPrefix(item.chain, chain)) || !inKeyWindow(chain, n, item.at[0])) { dropped(code, kind, item.plain); continue; }
@@ -725,8 +733,8 @@ async function latestOn(code, kind, since, fetcher, relays, link) {
   return best ? best.body : null;
 }
 
-async function readRelay(relay, topic, code, kind, since, fetcher, link) {
-  const key = `${relay}|${topic}`;
+async function readRelay(relay, topic, code, kind, since, fetcher, sealKey, link) {
+  const key = `${relay}|${topic}${link && !sealKey ? "|signed" : ""}`;
   const kept = kind === "dead" ? null : reads.get(key);
   const res = await fetcher(`${relay}/${topic}/json?poll=1&since=${encodeURIComponent(kept && kept.lastId ? kept.lastId : since)}`, withDeadline());
   if (res.status === 429 || res.status === 503) {
@@ -749,7 +757,7 @@ async function readRelay(relay, topic, code, kind, since, fetcher, link) {
     if (event.event !== "message" || typeof event.message !== "string") continue;
     if (typeof event.id === "string") lastId = event.id;
     else allIds = false;
-    const plain = await openFor(code, kind, event.message, link);
+    const plain = await openFor(code, kind, event.message, sealKey);
     if (plain == null) continue;
     let body;
     try { body = JSON.parse(plain); } catch { continue; }
