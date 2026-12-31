@@ -1259,11 +1259,24 @@ const checkinLabel = (said) => (CHECKIN[said] ? t[CHECKIN[said]]() : said);
  * null otherwise (an older phone sends no speed).
  */
 export function speedNow(spot, now) {
-  if (!spot || spot.moving !== true) return null;
+  if (!spot || spot.src === "network" || spot.moving !== true) return null;
   const v = spot.kmh;
   const at = spot.movingAt;
   if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 200 || typeof at !== "number" || !Number.isFinite(at) || now - at > 2 * 60000 || at - now > 60000) return null;
   return Math.round(v);
+}
+
+/**
+ * Adaptive tracking mode: when a point came from mobile network / Wi-Fi
+ * (battery saver or automatic fallback), show a clear approximate label
+ * instead of GPS speed.
+ */
+export function locSourceLine(spot) {
+  if (!spot || spot.src !== "network") return null;
+  const acc = typeof spot.acc === "number" && Number.isFinite(spot.acc) && spot.acc > 0 && spot.acc < 50000 ? spot.acc : null;
+  if (acc == null) return t.webLocNetwork();
+  const rounded = acc >= 100 ? Math.round(acc / 50) * 50 : Math.round(acc);
+  return t.webLocNetworkAcc({ m: rounded });
 }
 
 export function delayReason({ stillMin, stopsMin, paceKmh, plannedKmh, driverSaid, why = null, whyPlace = "", offKm = 0, stopPlace = "", stopKind = null }) {
@@ -1454,7 +1467,9 @@ export function viewState({ trip, spot, dead, now = Date.now(), closedTrip = fal
   const sos = closed ? null : sosBanner(spot, trip, now);
   const help = closed ? null : helpLinks(spot);
   const speedLive = closed ? null : speedNow(spot, now);
-  const out = (title, tone, sentence, live = false, etaAt = null) => ({ speed: speedLive, title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, totalKm: trip ? total : null, from: trip ? trip.from : "", to: trip ? trip.to : "", etaAt, live, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
+  const locSource = closed ? null : locSourceLine(spot);
+  const locSrc = closed ? null : (spot.src === "network" || spot.src === "gps" ? spot.src : null);
+  const out = (title, tone, sentence, live = false, etaAt = null) => ({ speed: speedLive, locSource, locSrc, title, tone, sentence: live ? sentence + low : sentence, lastUpdate: at, kmLeft: trip ? kmLeft : null, totalKm: trip ? total : null, from: trip ? trip.from : "", to: trip ? trip.to : "", etaAt, live, battery, charging, roads, sos, help, days: multiDayLine(spot, now), itinerary: itineraryRows(spot, now), events: tripEventRows(spot, now), timeline: timelineRows(spot, now), agency: agencyCard(spot), driverChanged: driverChangedLine(spot), shareUntil: shareUntilLine(spot, now) });
   if (closed) {
     const end = endSentence(spot, trip, name, to);
     // App 1.1.2: the family sees "Reached destination" at once (state.arrived).
@@ -1537,7 +1552,8 @@ export function mapData(trip, spot) {
   const last = spot && ok(spot.lat, spot.lng) && !spot.revoked ? { lat: spot.lat, lng: spot.lng, at } : null;
   // Heading (degrees) for the arrow and accuracy (metres) for the halo, when sent.
   if (last && typeof spot.hdg === "number" && Number.isFinite(spot.hdg)) last.hdg = spot.hdg;
-  if (last && typeof spot.acc === "number" && spot.acc > 0 && spot.acc < 5000) last.acc = spot.acc;
+  if (last && typeof spot.acc === "number" && spot.acc > 0 && spot.acc < 50000) last.acc = spot.acc;
+  if (last && (spot.src === "network" || spot.src === "gps")) last.src = spot.src;
   // The marker sits on the route line when the phone is within a few dozen
   // metres of it (GPS wobble), and at the real place on a detour (app 1.8.2).
   if (last) {
