@@ -166,6 +166,11 @@ function show(state, strip = "") {
   // App 1.1.5: the speed now, while the update is live.
   $("speed").textContent = state.speed != null && !waiting ? t.webSpeedNow({ kmh: state.speed }) : "";
   $("speed").hidden = !$("speed").textContent;
+  const locSrcEl = $("loc-src");
+  if (locSrcEl) {
+    locSrcEl.textContent = state.locSource && !waiting ? state.locSource : "";
+    locSrcEl.hidden = !locSrcEl.textContent;
+  }
   $("battery").textContent = state.battery != null ? (state.charging ? t.batteryCharging({ n: state.battery }) : t.batteryPct({ n: state.battery })) : "";
   drawMap(state.map || null);
 }
@@ -420,7 +425,7 @@ function leafletMap(el) {
       }
       if (data.last) {
         const stale = staleMarker(data);
-        if (data.last.acc) L.circle([data.last.lat, data.last.lng], { radius: data.last.acc, color: stale ? c.stale : c.driven, weight: 1, fillOpacity: 0.14 }).addTo(layers);
+        if (data.last.acc) L.circle([data.last.lat, data.last.lng], { radius: data.last.acc, color: stale ? c.stale : (data.last.src === "network" ? "#d97706" : c.driven), weight: 1, fillOpacity: data.last.src === "network" ? 0.18 : 0.14 }).addTo(layers);
         const mark = Array.isArray(data.last.mark) ? data.last.mark : [data.last.lat, data.last.lng];
         L.circleMarker(mark, { radius: 9, color: "#fff", weight: 3, fillColor: stale ? c.stale : c.driven, fillOpacity: 1 })
           .bindTooltip(label, { permanent: true, direction: "top", offset: [0, -10] })
